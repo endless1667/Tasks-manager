@@ -37,11 +37,23 @@ function loadTasks() {
                 const remaining_seconds = Number.isFinite(task.remainingSeconds)
                     ? Math.max(0, Math.min(task.remainingSeconds, duration_minutes * 60))
                     : duration_minutes * 60;
+                const status = ["in_progress", "completed", "todo", "waiting"].includes(task.status)
+                    ? task.status
+                    : task.completed === true
+                        ? "completed"
+                        : "todo";
 
                 return {
                     text: task.text,
                     description: typeof task.description === "string" ? task.description : "",
-                    completed: task.completed === true,
+                    completed: status === "completed",
+                    status: status,
+                    priority: ["low", "medium", "high"].includes(task.priority)
+                        ? task.priority
+                        : "medium",
+                    urgency: ["low", "medium", "high"].includes(task.urgency)
+                        ? task.urgency
+                        : "medium",
                     durationMinutes: duration_minutes,
                     remainingSeconds: ends_at === null
                         ? remaining_seconds
@@ -56,6 +68,21 @@ function loadTasks() {
 }
 
 const tasks = loadTasks();
+const task_elements = new Map();
+const level_order = { low: 0, medium: 1, high: 2 };
+
+function sortTasks() {
+    tasks.sort((first_task, second_task) =>
+        level_order[second_task.priority] - level_order[first_task.priority] ||
+        level_order[second_task.urgency] - level_order[first_task.urgency]
+    );
+    tasks.forEach((task) => {
+        const task_element = task_elements.get(task);
+        if (task_element) {
+            input_tasklist.appendChild(task_element);
+        }
+    });
+}
 
 function saveTasks() {
     try {
@@ -122,12 +149,16 @@ function addTask() {
         text: task_text,
         description: "",
         completed: false,
+        status: "todo",
+        priority: "medium",
+        urgency: "medium",
         durationMinutes: 25,
         remainingSeconds: 25 * 60,
         timerEndsAt: null
     };
     tasks.push(task_data);
     renderTask(task_data);
+    sortTasks();
     saveTasks();
     input_element.value = "";
     input_element.focus();
@@ -143,15 +174,20 @@ function renderTask(task_data) {
     taskspan.textContent = task_text;
     taskspan.tabIndex = 0;
     taskspan.setAttribute("role", "button");
-    taskspan.setAttribute("aria-label", `Marcar tarefa como concluída: ${task_text}`);
+    taskspan.setAttribute("aria-label", `Alterar conclusão da tarefa: ${task_text}`);
     taskspan.classList.toggle("completed", task_data.completed);
     taskspan.setAttribute("aria-pressed", String(task_data.completed));
 
-    const toggleCompleted = () => {
-        task_data.completed = !task_data.completed;
+    const updateTaskStatus = (status) => {
+        task_data.status = status;
+        task_data.completed = status === "completed";
         taskspan.classList.toggle("completed", task_data.completed);
         taskspan.setAttribute("aria-pressed", String(task_data.completed));
+        status_select.value = status;
         saveTasks();
+    };
+    const toggleCompleted = () => {
+        updateTaskStatus(task_data.completed ? "todo" : "completed");
     };
     taskspan.addEventListener("click", toggleCompleted);
     taskspan.addEventListener("keydown", (event) => {
@@ -168,8 +204,15 @@ function renderTask(task_data) {
     task_description.placeholder = "Descrição breve (opcional)";
     task_description.value = task_data.description;
     task_description.setAttribute("aria-label", `Descrição da tarefa: ${task_text}`);
+
+    const description_counter = document.createElement("span");
+    description_counter.className = "description-counter";
+    description_counter.setAttribute("aria-live", "polite");
+    description_counter.textContent = `${task_description.value.length}/240`;
+
     task_description.addEventListener("input", () => {
         task_data.description = task_description.value;
+        description_counter.textContent = `${task_description.value.length}/240`;
         saveTasks();
     });
     task_description.addEventListener("keydown", (event) => {
@@ -182,6 +225,7 @@ function renderTask(task_data) {
     const delete_button = createButton("Excluir", "delete-button", () => {
         window.clearInterval(timer_interval);
         listitem.remove();
+        task_elements.delete(task_data);
         const task_index = tasks.indexOf(task_data);
         if (task_index !== -1) {
             tasks.splice(task_index, 1);
@@ -329,17 +373,79 @@ function renderTask(task_data) {
         reset_button
     );
 
-    const placeholder_buttons = document.createElement("div");
-    placeholder_buttons.className = "placeholder-actions";
-    for (let index = 1; index <= 5; index += 1) {
-        const button = createButton(String(index), "placeholder-button");
-        button.setAttribute("aria-label", `Botão sem função ${index}`);
-        button.title = `Botão sem função ${index}`;
-        placeholder_buttons.appendChild(button);
-    }
+    const priority_controls = document.createElement("div");
+    priority_controls.className = "priority-controls";
+
+    const createLevelControl = (label_text, field_name) => {
+        const label = document.createElement("label");
+        label.className = "priority-label";
+        label.append(document.createTextNode(`${label_text}: `));
+
+        const select = document.createElement("select");
+        select.className = "priority-select";
+        select.setAttribute("aria-label", `${label_text} da tarefa: ${task_text}`);
+        [
+            ["high", "Alta"],
+            ["medium", "Média"],
+            ["low", "Baixa"]
+        ].forEach(([value, text]) => {
+            const option = document.createElement("option");
+            option.value = value;
+            option.textContent = text;
+            select.appendChild(option);
+        });
+        select.value = task_data[field_name];
+        select.addEventListener("change", () => {
+            task_data[field_name] = select.value;
+            sortTasks();
+            saveTasks();
+        });
+
+        label.appendChild(select);
+        return label;
+    };
+
+    priority_controls.append(
+        createLevelControl("Prioridade", "priority"),
+        createLevelControl("Urgência", "urgency")
+    );
+
+    const status_label = document.createElement("label");
+    status_label.className = "status-label";
+    status_label.append(document.createTextNode("Status: "));
+
+    const status_select = document.createElement("select");
+    status_select.className = "status-select";
+    status_select.setAttribute("aria-label", `Status da tarefa: ${task_text}`);
+    [
+        ["in_progress", "Em andamento"],
+        ["completed", "Completo"],
+        ["todo", "A fazer"],
+        ["waiting", "Em espera"]
+    ].forEach(([value, text]) => {
+        const option = document.createElement("option");
+        option.value = value;
+        option.textContent = text;
+        status_select.appendChild(option);
+    });
+    status_select.value = task_data.status;
+    status_select.addEventListener("change", () => {
+        updateTaskStatus(status_select.value);
+    });
+    status_label.appendChild(status_select);
+    priority_controls.appendChild(status_label);
 
     task_header.append(taskspan, delete_button);
-    listitem.append(task_header, task_description, timer_controls, placeholder_buttons);
+    const description_container = document.createElement("div");
+    description_container.className = "description-container";
+    description_container.append(task_description, description_counter);
+    listitem.append(
+        task_header,
+        timer_controls,
+        priority_controls,
+        description_container
+    );
+    task_elements.set(task_data, listitem);
     input_tasklist.appendChild(listitem);
 
     if (task_data.timerEndsAt !== null) {
@@ -354,6 +460,7 @@ function renderTask(task_data) {
     }
 }
 
+sortTasks();
 tasks.forEach(renderTask);
 
 input_element.addEventListener("keydown", (event) => {
