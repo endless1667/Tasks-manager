@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link rel="stylesheet" href="style.css">
+    <title>Tasks</title>
+</head>
+<body>
+    <div class="app-layout">
+        <aside class="notes-panel">
+            <h2>Lembretes rápidos</h2>
+            <textarea id="quicknotes" placeholder="Anote algo para lembrar..." aria-label="Bloco de notas para lembretes"></textarea>
+        </aside>
+        <main class="main-content">
+            <h1>Tarefas</h1>
+            <div class="container">
+                <div class="task-form">
+                    <input id="input" type="text" placeholder="Digite o nome da tarefa e pressione Enter" aria-label="Nome da tarefa" required>
+                </div>
+                <ul id="tasklist"></ul>
+            </div>
+        </main>
+    </div>
+    <script src="conf.js"></script>
+</body>
+</html>

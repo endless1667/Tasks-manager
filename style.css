@@ -1,0 +1,280 @@
+* {
+    box-sizing: border-box;
+}
+
+body {
+    min-height: 100vh;
+    margin: 0;
+    padding: 40px 24px;
+    background: #030d1df5;
+    color: #f1f1f1;
+    font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+}
+
+.app-layout {
+    display: grid;
+    grid-template-columns: minmax(230px, 290px) minmax(0, 680px);
+    align-items: start;
+    justify-content: center;
+    gap: 28px;
+    width: min(100%, 1040px);
+    margin: 0 auto;
+}
+
+.notes-panel {
+    position: sticky;
+    top: 24px;
+    padding: 22px;
+    border: 2px solid #8003a79d;
+    border-radius: 16px;
+    background: #34384be8;
+    box-shadow: 0 8px 32px #a200ff45;
+}
+
+.notes-panel h2 {
+    margin: 0 0 14px;
+    color: #ffffff;
+    font-size: 1.2rem;
+}
+
+.notes-panel textarea {
+    min-height: 190px;
+    resize: vertical;
+    line-height: 1.5;
+}
+
+.main-content {
+    min-width: 0;
+}
+
+h1 {
+    margin: 0 0 30px;
+    color: #f8f8f8e8;
+    padding: 8px 28px;
+    background: linear-gradient(90deg, #2604be, #160172);
+    border-radius: 15px;
+    font-size: clamp(2rem, 5vw, 2.5rem);
+    font-weight: 700;
+    letter-spacing: -0.04em;
+    text-align: center;
+}
+
+.container {
+    width: 100%;
+    min-height: 0;
+    padding: 28px;
+    border: 4px solid #8003a79d;
+    border-radius: 18px;
+    background: #727272c5;
+    box-shadow: 5px 10px 82px #a200ff7e;
+}
+
+.task-form {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+}
+
+input,
+textarea {
+    min-width: 0;
+    width: 100%;
+    padding: 14px 16px;
+    border: 1px solid #ffffffc4;
+    border-radius: 10px;
+    outline: none;
+    background: #3b3b3b;
+    color: #ffffffc4;
+    font: inherit;
+    transition: border-color 0.2s, box-shadow 0.2s;
+}
+
+input::placeholder,
+textarea::placeholder {
+    color: #fafafad2;
+}
+
+input:focus,
+textarea:focus {
+    border-color: #b505c5;
+    box-shadow: 0 0 0 3px rgba(200, 9, 238, 0.15);
+}
+
+button {
+    padding: 11px 18px;
+    border: 0;
+    border-radius: 9px;
+    background: #2404b1;
+    color: #ffffff;
+    cursor: pointer;
+    font: inherit;
+    font-weight: 600;
+    transition: background-color 0.2s, transform 0.2s;
+}
+
+button:hover {
+    background: #11005a;
+}
+
+button:active {
+    transform: translateY(1px);
+}
+
+button:focus-visible,
+li span:focus-visible {
+    outline: 3px solid rgba(255, 255, 255, 0.5);
+    outline-offset: 2px;
+}
+
+ul {
+    display: grid;
+    gap: 8px;
+    width: 100%;
+    margin: 4px 0 0;
+    padding: 0;
+    list-style: none;
+}
+
+li {
+    display: grid;
+    gap: 12px;
+    padding: 16px;
+    border: 1px solid #d4d4d4;
+    border-radius: 12px;
+    background: #040188cc;
+    text-align: left;
+}
+
+.task-description {
+    min-height: 58px;
+    padding: 10px 12px;
+    resize: vertical;
+    font-size: 0.95rem;
+}
+
+.task-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+}
+
+li span {
+    min-width: 0;
+    overflow-wrap: anywhere;
+    cursor: pointer;
+}
+
+.completed {
+    color: #64748b;
+    text-decoration: line-through;
+}
+
+li button {
+    flex: 0 0 auto;
+    padding: 7px 10px;
+    background: #f1cdcd;
+    color: #ce1919;
+    font-size: 0.875rem;
+}
+
+li button:hover {
+    background: #e69696;
+}
+
+.timer-controls {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.duration-label {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 0.95rem;
+}
+
+.duration-input {
+    width: 72px;
+    padding: 6px 8px;
+    border-color: #ffffffa8;
+    background: #3b3b3b;
+    appearance: textfield;
+}
+
+.duration-input::-webkit-inner-spin-button,
+.duration-input::-webkit-outer-spin-button {
+    margin: 0;
+    appearance: none;
+}
+
+.timer-display {
+    min-width: 52px;
+    font-variant-numeric: tabular-nums;
+    font-weight: 700;
+    cursor: default;
+}
+
+li .timer-button {
+    padding: 6px 10px;
+    background: #2404b1;
+    color: #ffffff;
+    font-size: 0.8125rem;
+}
+
+li .timer-button:hover {
+    background: #11005a;
+}
+
+.placeholder-actions {
+    display: flex;
+    gap: 6px;
+}
+
+li .placeholder-button {
+    width: 28px;
+    height: 28px;
+    padding: 0;
+    background: #b7b7b7;
+    color: #222222;
+    font-size: 0.75rem;
+}
+
+li .placeholder-button:hover {
+    background: #d0d0d0;
+}
+
+@media (max-width: 420px) {
+    body {
+        padding: 20px 14px;
+    }
+
+    .app-layout {
+        gap: 18px;
+    }
+
+    .notes-panel,
+    .container {
+        padding: 18px;
+    }
+
+    h1 {
+        margin-bottom: 20px;
+    }
+}
+
+@media (max-width: 260px) {
+    .app-layout {
+        grid-template-columns: minmax(0, 1fr);
+        width: min(100%, 680px);
+    }
+
+    .notes-panel {
+        position: static;
+    }
+
+    .notes-panel textarea {
+        min-height: 110px;
+    }
+}
