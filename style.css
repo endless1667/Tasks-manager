@@ -13,9 +13,9 @@ body {
 
 .app-layout {
     display: grid;
-    grid-template-columns: minmax(330px, 290px) minmax(0, 680px);
+    grid-template-columns: 300px minmax(0, 680px);
     align-items: start;
-    justify-content: left;
+    justify-content: start;
     gap: 28px;
     width: min(100%, 1600px);
     margin: 0 auto;
@@ -120,7 +120,7 @@ button:active {
 }
 
 button:focus-visible,
-li span:focus-visible {
+.task-title:focus-visible {
     outline: 3px solid rgba(255, 255, 255, 0.5);
     outline-offset: 2px;
 }
@@ -172,7 +172,7 @@ li {
     gap: 10px;
 }
 
-li span {
+li .task-title {
     min-width: 0;
     overflow-wrap: anywhere;
     cursor: pointer;
@@ -181,7 +181,7 @@ li span {
 }
 
 .completed {
-    color: #64748b;
+    color: #94a3b8;
     text-decoration: line-through;
 }
 
@@ -280,6 +280,25 @@ li .timer-button:hover {
     outline: none;
 }
 
+@media (max-width: 900px) {
+    body {
+        padding: 32px 24px;
+    }
+
+    .app-layout {
+        grid-template-columns: minmax(0, 1fr);
+        width: min(100%, 680px);
+    }
+
+    .notes-panel {
+        position: static;
+    }
+
+    .notes-panel textarea {
+        min-height: 110px;
+    }
+}
+
 @media (max-width: 420px) {
     body {
         padding: 20px 14px;
@@ -296,20 +315,5 @@ li .timer-button:hover {
 
     h1 {
         margin-bottom: 20px;
-    }
-}
-
-@media (max-width: 260px) {
-    .app-layout {
-        grid-template-columns: minmax(0, 1fr);
-        width: min(100%, 680px);
-    }
-
-    .notes-panel {
-        position: static;
-    }
-
-    .notes-panel textarea {
-        min-height: 110px;
     }
 }

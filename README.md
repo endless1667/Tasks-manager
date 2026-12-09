@@ -1,2 +1,2 @@
 # Tasks-manager
-um gerenciador de tarefas simples, para organizare gerencias as demandas no trabalho e de forma mais facil pratica e organizada
+Um gerenciador de tarefas simples para organizar e gerenciar as demandas do trabalho de forma fácil, prática e organizada.

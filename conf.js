@@ -117,6 +117,20 @@ function createButton(label, className, onClick) {
     return button;
 }
 
+function createSelect(className, aria_label, options, value) {
+    const select = document.createElement("select");
+    select.className = className;
+    select.setAttribute("aria-label", aria_label);
+    options.forEach(([option_value, text]) => {
+        const option = document.createElement("option");
+        option.value = option_value;
+        option.textContent = text;
+        select.appendChild(option);
+    });
+    select.value = value;
+    return select;
+}
+
 function formatTime(seconds) {
     const minutes = Math.floor(seconds / 60);
     const remaining_seconds = seconds % 60;
@@ -171,6 +185,7 @@ function renderTask(task_data) {
     task_header.className = "task-header";
 
     const taskspan = document.createElement("span");
+    taskspan.className = "task-title";
     taskspan.textContent = task_text;
     taskspan.tabIndex = 0;
     taskspan.setAttribute("role", "button");
@@ -223,6 +238,9 @@ function renderTask(task_data) {
     });
 
     const delete_button = createButton("Excluir", "delete-button", () => {
+        if (!window.confirm(`Excluir a tarefa "${task_text}"?`)) {
+            return;
+        }
         window.clearInterval(timer_interval);
         listitem.remove();
         task_elements.delete(task_data);
@@ -329,7 +347,7 @@ function renderTask(task_data) {
 
     const start_pause_button = createButton("Iniciar", "timer-button", startTimer);
 
-    const reset_button = createButton("reset", "timer-button", () => {
+    const reset_button = createButton("Reiniciar", "timer-button", () => {
         window.clearInterval(timer_interval);
         timer_interval = null;
         duration_input.value = String(task_data.durationMinutes);
@@ -381,20 +399,16 @@ function renderTask(task_data) {
         label.className = "priority-label";
         label.append(document.createTextNode(`${label_text}: `));
 
-        const select = document.createElement("select");
-        select.className = "priority-select";
-        select.setAttribute("aria-label", `${label_text} da tarefa: ${task_text}`);
-        [
-            ["high", "Alta"],
-            ["medium", "Média"],
-            ["low", "Baixa"]
-        ].forEach(([value, text]) => {
-            const option = document.createElement("option");
-            option.value = value;
-            option.textContent = text;
-            select.appendChild(option);
-        });
-        select.value = task_data[field_name];
+        const select = createSelect(
+            "priority-select",
+            `${label_text} da tarefa: ${task_text}`,
+            [
+                ["high", "Alta"],
+                ["medium", "Média"],
+                ["low", "Baixa"]
+            ],
+            task_data[field_name]
+        );
         select.addEventListener("change", () => {
             task_data[field_name] = select.value;
             sortTasks();
@@ -414,21 +428,17 @@ function renderTask(task_data) {
     status_label.className = "status-label";
     status_label.append(document.createTextNode("Status: "));
 
-    const status_select = document.createElement("select");
-    status_select.className = "status-select";
-    status_select.setAttribute("aria-label", `Status da tarefa: ${task_text}`);
-    [
-        ["in_progress", "Em andamento"],
-        ["completed", "Completo"],
-        ["todo", "A fazer"],
-        ["waiting", "Em espera"]
-    ].forEach(([value, text]) => {
-        const option = document.createElement("option");
-        option.value = value;
-        option.textContent = text;
-        status_select.appendChild(option);
-    });
-    status_select.value = task_data.status;
+    const status_select = createSelect(
+        "status-select",
+        `Status da tarefa: ${task_text}`,
+        [
+            ["todo", "A fazer"],
+            ["in_progress", "Em andamento"],
+            ["waiting", "Em espera"],
+            ["completed", "Concluída"]
+        ],
+        task_data.status
+    );
     status_select.addEventListener("change", () => {
         updateTaskStatus(status_select.value);
     });
@@ -457,6 +467,11 @@ function renderTask(task_data) {
         } else {
             runTimer();
         }
+    } else if (
+        task_data.remainingSeconds > 0 &&
+        task_data.remainingSeconds < task_data.durationMinutes * 60
+    ) {
+        start_pause_button.textContent = "Continuar";
     }
 }
 
