@@ -71,17 +71,61 @@ const tasks = loadTasks();
 const task_elements = new Map();
 const level_order = { low: 0, medium: 1, high: 2 };
 
+const summary_total = document.getElementById("summary-total");
+const summary_progress_bar = document.getElementById("summary-progress-bar");
+
+function updateSummary() {
+    const counts = { todo: 0, in_progress: 0, waiting: 0, completed: 0 };
+    const names = { todo: [], in_progress: [], waiting: [], completed: [] };
+    tasks.forEach((task) => {
+        counts[task.status] += 1;
+        names[task.status].push(task.text);
+    });
+    Object.entries(counts).forEach(([status, count]) => {
+        document.getElementById(`count-${status}`).textContent = String(count);
+
+        const names_element = document.getElementById(`names-${status}`);
+        names_element.replaceChildren(
+            ...names[status].map((name) => {
+                const name_element = document.createElement("span");
+                name_element.className = "summary-name";
+                name_element.textContent = name;
+                name_element.title = name;
+                return name_element;
+            })
+        );
+        names_element.hidden = count === 0;
+    });
+
+    const total = tasks.length;
+    summary_total.textContent = total === 0
+        ? "Nenhuma tarefa"
+        : `${counts.completed} de ${total} concluídas`;
+    summary_progress_bar.style.width = total === 0
+        ? "0%"
+        : `${(counts.completed / total) * 100}%`;
+}
+
 function sortTasks() {
+    // Concluídas sempre no fim; depois por prioridade e urgência.
     tasks.sort((first_task, second_task) =>
+        Number(first_task.completed) - Number(second_task.completed) ||
         level_order[second_task.priority] - level_order[first_task.priority] ||
         level_order[second_task.urgency] - level_order[first_task.urgency]
     );
+
+    // Mover um elemento no DOM tira o foco dele; guarda e devolve o foco.
+    const focused_element = document.activeElement;
     tasks.forEach((task) => {
         const task_element = task_elements.get(task);
         if (task_element) {
             input_tasklist.appendChild(task_element);
         }
     });
+    if (focused_element && focused_element !== document.activeElement && focused_element.isConnected) {
+        focused_element.focus();
+    }
+    updateSummary();
 }
 
 function saveTasks() {
@@ -181,6 +225,7 @@ function addTask() {
 function renderTask(task_data) {
     const task_text = task_data.text;
     const listitem = document.createElement("li");
+    listitem.classList.toggle("is-completed", task_data.completed);
     const task_header = document.createElement("div");
     task_header.className = "task-header";
 
@@ -198,7 +243,9 @@ function renderTask(task_data) {
         task_data.completed = status === "completed";
         taskspan.classList.toggle("completed", task_data.completed);
         taskspan.setAttribute("aria-pressed", String(task_data.completed));
+        listitem.classList.toggle("is-completed", task_data.completed);
         status_select.value = status;
+        sortTasks();
         saveTasks();
     };
     const toggleCompleted = () => {
@@ -248,6 +295,7 @@ function renderTask(task_data) {
         if (task_index !== -1) {
             tasks.splice(task_index, 1);
         }
+        updateSummary();
         saveTasks();
     });
 

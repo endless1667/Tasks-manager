@@ -21,9 +21,14 @@ body {
     margin: 0 auto;
 }
 
-.notes-panel {
+.sidebar {
     position: sticky;
     top: 24px;
+    display: grid;
+    gap: 20px;
+}
+
+.notes-panel {
     padding: 22px;
     border: 2px solid #8003a79d;
     border-radius: 16px;
@@ -41,6 +46,106 @@ body {
     min-height: 190px;
     resize: vertical;
     line-height: 1.5;
+}
+
+.summary-panel {
+    padding: 18px 22px;
+    border: 2px solid #8003a79d;
+    border-radius: 16px;
+    background: #34384be8;
+    box-shadow: 0 8px 32px #a200ff45;
+}
+
+.summary-panel h2 {
+    margin: 0 0 12px;
+    color: #ffffff;
+    font-size: 1.1rem;
+}
+
+.summary-list {
+    display: grid;
+    gap: 6px;
+    margin: 0;
+}
+
+.summary-group {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    column-gap: 12px;
+    font-size: 0.9rem;
+}
+
+.summary-list dt {
+    color: #dcdcdc;
+}
+
+.summary-list dd {
+    margin: 0;
+}
+
+.summary-count {
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+}
+
+.summary-list .summary-names {
+    display: grid;
+    grid-column: 1 / -1;
+    gap: 2px;
+    margin: 4px 0 4px 10px;
+    padding-left: 8px;
+    border-left: 2px solid #8003a79d;
+}
+
+.summary-list .summary-names[hidden] {
+    display: none;
+}
+
+.summary-name {
+    overflow: hidden;
+    color: #c4c4c4;
+    font-size: 0.8rem;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.summary-done dt,
+.summary-done .summary-name {
+    color: #94a3b8;
+    text-decoration: line-through;
+}
+
+.summary-progress {
+    height: 6px;
+    margin-top: 14px;
+    overflow: hidden;
+    border-radius: 999px;
+    background: #3b3b3b;
+}
+
+.summary-progress-bar {
+    width: 0;
+    height: 100%;
+    background: linear-gradient(90deg, #2604be, #b505c5);
+    transition: width 0.3s;
+}
+
+.summary-total {
+    margin: 8px 0 0;
+    color: #dcdcdc;
+    font-size: 0.8rem;
+}
+
+/* Telas largas: resumo fixo no canto superior direito. */
+@media (min-width: 1400px) {
+    .summary-panel {
+        position: fixed;
+        top: 24px;
+        right: 24px;
+        width: 240px;
+        max-height: calc(100vh - 48px);
+        overflow-y: auto;
+    }
 }
 
 .main-content {
@@ -185,6 +290,10 @@ li .task-title {
     text-decoration: line-through;
 }
 
+li.is-completed {
+    opacity: 0.75;
+}
+
 li button {
     flex: 0 0 auto;
     padding: 7px 10px;
@@ -290,7 +399,7 @@ li .timer-button:hover {
         width: min(100%, 680px);
     }
 
-    .notes-panel {
+    .sidebar {
         position: static;
     }
 
