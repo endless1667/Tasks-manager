@@ -1,8 +1,15 @@
 const input_element = document.getElementById("input");
 const input_tasklist = document.getElementById("tasklist");
 const quick_notes = document.getElementById("quicknotes");
+const storage_warning = document.getElementById("storage-warning");
 const quick_notes_storage_key = "checklist.quickNotes";
 const tasks_storage_key = "checklist.tasks.v1";
+let has_unsaved_task_changes = false;
+let has_unsaved_notes = false;
+
+function updateStorageWarning() {
+    storage_warning.hidden = !has_unsaved_task_changes && !has_unsaved_notes;
+}
 
 function loadTasks() {
     try {
@@ -71,6 +78,7 @@ const tasks = loadTasks();
 const task_elements = new Map();
 const task_cleanups = new Map();
 const tasks_with_pending_changes = new Set();
+const tasks_with_unapplied_durations = new Set();
 const timers_finished_while_away = [];
 const level_order = { low: 0, medium: 1, high: 2 };
 
@@ -131,11 +139,17 @@ function sortTasks() {
     updateSummary();
 }
 
-function saveTasks() {
+function saveTasks(tasks_to_save = tasks) {
     try {
-        window.localStorage.setItem(tasks_storage_key, JSON.stringify(tasks));
+        window.localStorage.setItem(tasks_storage_key, JSON.stringify(tasks_to_save));
+        has_unsaved_task_changes = false;
+        updateStorageWarning();
+        return true;
     } catch (error) {
         console.error("Não foi possível salvar as tarefas.", error);
+        has_unsaved_task_changes = true;
+        updateStorageWarning();
+        return false;
     }
 }
 
@@ -148,8 +162,12 @@ try {
 quick_notes.addEventListener("input", () => {
     try {
         window.localStorage.setItem(quick_notes_storage_key, quick_notes.value);
+        has_unsaved_notes = false;
+        updateStorageWarning();
     } catch (error) {
         console.error("Não foi possível salvar os lembretes.", error);
+        has_unsaved_notes = true;
+        updateStorageWarning();
     }
 });
 
@@ -305,6 +323,7 @@ function renderTask(task_data) {
         task_elements.delete(task_data);
         task_cleanups.delete(task_data);
         tasks_with_pending_changes.delete(task_data);
+        tasks_with_unapplied_durations.delete(task_data);
         const task_index = tasks.indexOf(task_data);
         if (task_index !== -1) {
             tasks.splice(task_index, 1);
@@ -418,6 +437,7 @@ function renderTask(task_data) {
         timer_interval = null;
         duration_input.value = String(task_data.durationMinutes);
         duration_is_dirty = false;
+        tasks_with_unapplied_durations.delete(task_data);
         task_data.remainingSeconds = task_data.durationMinutes * 60;
         task_data.timerEndsAt = null;
         updateDisplay();
@@ -426,7 +446,12 @@ function renderTask(task_data) {
     });
 
     duration_input.addEventListener("input", () => {
-        duration_is_dirty = true;
+        duration_is_dirty = duration_input.value !== String(task_data.durationMinutes);
+        if (duration_is_dirty) {
+            tasks_with_unapplied_durations.add(task_data);
+        } else {
+            tasks_with_unapplied_durations.delete(task_data);
+        }
     });
 
     duration_input.addEventListener("keydown", (event) => {
@@ -442,6 +467,7 @@ function renderTask(task_data) {
             task_data.remainingSeconds = task_data.durationMinutes * 60;
             task_data.timerEndsAt = null;
             duration_is_dirty = false;
+            tasks_with_unapplied_durations.delete(task_data);
             updateDisplay();
             start_pause_button.textContent = "Iniciar";
             saveTasks();
@@ -543,19 +569,40 @@ function renderTask(task_data) {
     }
 
     const saveChanges = () => {
-        task_data.description = task_description.value;
-        task_data.priority = priority_control.select.value;
-        task_data.urgency = urgency_control.select.value;
-        task_data.status = status_select.value;
-        task_data.completed = task_data.status === "completed";
-        // Tarefa concluída não precisa mais do timer: pausa para não avisar depois.
-        if (task_data.completed && timer_interval !== null) {
-            pauseTimer();
+        const updates = {
+            description: task_description.value,
+            priority: priority_control.select.value,
+            urgency: urgency_control.select.value,
+            status: status_select.value,
+            completed: status_select.value === "completed"
+        };
+        const should_pause_timer = updates.completed && timer_interval !== null;
+        if (should_pause_timer) {
+            updates.remainingSeconds = Math.max(
+                0,
+                Math.ceil((task_data.timerEndsAt - Date.now()) / 1000)
+            );
+            updates.timerEndsAt = null;
+        }
+
+        const tasks_to_save = tasks.map((task) =>
+            task === task_data ? { ...task, ...updates } : task
+        );
+        if (!saveTasks(tasks_to_save)) {
+            refreshPendingState();
+            return;
+        }
+
+        Object.assign(task_data, updates);
+        if (should_pause_timer) {
+            window.clearInterval(timer_interval);
+            timer_interval = null;
+            start_pause_button.textContent = "Continuar";
+            updateDisplay();
         }
         applyCompletedStyle();
         refreshPendingState();
         sortTasks();
-        saveTasks();
     };
 
     const cancelChanges = () => {
@@ -614,6 +661,7 @@ function renderAllTasks() {
     task_cleanups.clear();
     task_elements.clear();
     tasks_with_pending_changes.clear();
+    tasks_with_unapplied_durations.clear();
     sortTasks();
     tasks.forEach(renderTask);
 }
@@ -633,7 +681,12 @@ input_element.addEventListener("keydown", (event) => {
 
 // Avisa antes de sair da página se alguma tarefa tem alterações não salvas.
 window.addEventListener("beforeunload", (event) => {
-    if (tasks_with_pending_changes.size > 0) {
+    if (
+        tasks_with_pending_changes.size > 0 ||
+        tasks_with_unapplied_durations.size > 0 ||
+        has_unsaved_task_changes ||
+        has_unsaved_notes
+    ) {
         event.preventDefault();
         event.returnValue = "";
     }
@@ -652,9 +705,14 @@ window.addEventListener("storage", (event) => {
         return;
     }
 
-    const had_pending_changes = tasks_with_pending_changes.size > 0;
+    const had_pending_changes =
+        tasks_with_pending_changes.size > 0 ||
+        tasks_with_unapplied_durations.size > 0 ||
+        has_unsaved_task_changes;
     tasks.splice(0, tasks.length, ...loadTasks());
     renderAllTasks();
+    has_unsaved_task_changes = false;
+    updateStorageWarning();
     // O aviso de timer já é dado pela aba que gravou.
     timers_finished_while_away.length = 0;
     if (had_pending_changes) {

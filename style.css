@@ -11,6 +11,27 @@ body {
     font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
 }
 
+.storage-warning {
+    position: fixed;
+    z-index: 1;
+    top: 12px;
+    left: 50%;
+    width: min(90%, 680px);
+    margin: 0;
+    padding: 10px 14px;
+    transform: translateX(-50%);
+    border: 1px solid #fbbf24;
+    border-radius: 8px;
+    background: #422006;
+    color: #fef3c7;
+    font-size: 0.9rem;
+    text-align: center;
+}
+
+.storage-warning[hidden] {
+    display: none;
+}
+
 .app-layout {
     display: grid;
     grid-template-columns: 300px minmax(0, 680px);
