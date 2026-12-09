@@ -2,8 +2,14 @@ const input_element = document.getElementById("input");
 const input_tasklist = document.getElementById("tasklist");
 const quick_notes = document.getElementById("quicknotes");
 const storage_warning = document.getElementById("storage-warning");
+const add_task_button = document.getElementById("add-task-button");
+const delete_all_button = document.getElementById("delete-all-button");
+const recent_panel = document.getElementById("recent-panel");
+const recent_list = document.getElementById("recent-list");
 const quick_notes_storage_key = "checklist.quickNotes";
 const tasks_storage_key = "checklist.tasks.v1";
+const recent_storage_key = "checklist.recentTasks";
+const recent_limit = 10;
 let has_unsaved_task_changes = false;
 let has_unsaved_notes = false;
 
@@ -109,6 +115,7 @@ function updateSummary() {
     });
 
     const total = tasks.length;
+    delete_all_button.disabled = total === 0;
     summary_total.textContent = total === 0
         ? "Nenhuma tarefa"
         : `${counts.completed} de ${total} concluídas`;
@@ -225,6 +232,107 @@ function notifyTimerFinished(task_names) {
         : `O tempo destas tarefas acabou:\n- ${names.join("\n- ")}`);
 }
 
+// Histórico de nomes criados recentemente (mais recente primeiro). É só uma
+// lista de sugestões: remover um nome daqui não apaga nenhuma tarefa.
+function loadRecentNames() {
+    try {
+        const saved = JSON.parse(window.localStorage.getItem(recent_storage_key) || "[]");
+        return Array.isArray(saved)
+            ? saved.filter((name) => typeof name === "string" && name.trim() !== "").slice(0, recent_limit)
+            : [];
+    } catch (error) {
+        console.error("Não foi possível carregar o histórico de tarefas recentes.", error);
+        return [];
+    }
+}
+
+let recent_names = loadRecentNames();
+
+function saveRecentNames() {
+    try {
+        window.localStorage.setItem(recent_storage_key, JSON.stringify(recent_names));
+    } catch (error) {
+        console.error("Não foi possível salvar o histórico de tarefas recentes.", error);
+    }
+}
+
+function rememberRecentName(task_text) {
+    const key = task_text.toLocaleLowerCase();
+    recent_names = [
+        task_text,
+        ...recent_names.filter((name) => name.toLocaleLowerCase() !== key)
+    ].slice(0, recent_limit);
+    saveRecentNames();
+}
+
+function removeRecentName(task_text) {
+    recent_names = recent_names.filter((name) => name !== task_text);
+    saveRecentNames();
+    renderRecentPanel();
+    input_element.focus();
+}
+
+function hideRecentPanel() {
+    recent_panel.hidden = true;
+    input_element.setAttribute("aria-expanded", "false");
+}
+
+// Mostra os recentes que combinam com o que já foi digitado no campo.
+function renderRecentPanel() {
+    if (document.activeElement !== input_element) {
+        hideRecentPanel();
+        return;
+    }
+    const filter = input_element.value.trim().toLocaleLowerCase();
+    const visible_names = recent_names.filter((name) =>
+        name.toLocaleLowerCase().includes(filter)
+    );
+
+    recent_list.replaceChildren(
+        ...visible_names.map((name) => {
+            const item = document.createElement("div");
+            item.className = "recent-item";
+
+            const use_button = createButton(name, "recent-name", () => {
+                input_element.value = name;
+                hideRecentPanel();
+                input_element.focus();
+            });
+            use_button.title = `Usar "${name}" como nome da nova tarefa`;
+
+            const remove_button = createButton("×", "recent-remove", () => {
+                removeRecentName(name);
+            });
+            remove_button.setAttribute("aria-label", `Remover "${name}" do histórico`);
+            remove_button.title = "Remover do histórico";
+
+            item.append(use_button, remove_button);
+            return item;
+        })
+    );
+
+    const has_items = visible_names.length > 0;
+    recent_panel.hidden = !has_items;
+    input_element.setAttribute("aria-expanded", String(has_items));
+}
+
+function deleteAllTasks() {
+    if (tasks.length === 0) {
+        return;
+    }
+    const message = tasks.length === 1
+        ? "Excluir a única tarefa da lista? Não é possível desfazer."
+        : `Excluir todas as ${tasks.length} tarefas? Não é possível desfazer.`;
+    if (!window.confirm(message)) {
+        return;
+    }
+    if (!saveTasks([])) {
+        return;
+    }
+    tasks.splice(0);
+    renderAllTasks();
+}
+
 function addTask() {
     const task_text = input_element.value.trim();
     if (task_text === "") {
@@ -232,6 +340,8 @@ function addTask() {
         input_element.focus();
         return;
     }
+    rememberRecentName(task_text);
+    hideRecentPanel();
 
     const task_data = {
         text: task_text,
@@ -250,6 +360,8 @@ function addTask() {
     saveTasks();
     input_element.value = "";
     input_element.focus();
+    // Ao voltar o foco para o campo, o histórico abriria de novo; mantém fechado.
+    hideRecentPanel();
 }
 
 function renderTask(task_data) {
@@ -676,7 +788,21 @@ input_element.addEventListener("keydown", (event) => {
     if (event.key === "Enter") {
         event.preventDefault();
         addTask();
+    } else if (event.key === "Escape") {
+        hideRecentPanel();
     }
+});
+add_task_button.addEventListener("click", addTask);
+delete_all_button.addEventListener("click", deleteAllTasks);
+
+// Histórico de recentes: abre ao clicar/focar no campo e filtra ao digitar.
+input_element.addEventListener("focus", renderRecentPanel);
+input_element.addEventListener("click", renderRecentPanel);
+input_element.addEventListener("input", renderRecentPanel);
+input_element.addEventListener("blur", hideRecentPanel);
+// Clicar na lista não tira o foco do campo, para ela não fechar antes do clique.
+recent_panel.addEventListener("mousedown", (event) => {
+    event.preventDefault();
 });
 
 // Avisa antes de sair da página se alguma tarefa tem alterações não salvas.
@@ -700,6 +826,10 @@ window.addEventListener("storage", (event) => {
     }
     if (event.key === quick_notes_storage_key || event.key === null) {
         quick_notes.value = window.localStorage.getItem(quick_notes_storage_key) || "";
+    }
+    if (event.key === recent_storage_key || event.key === null) {
+        recent_names = loadRecentNames();
+        renderRecentPanel();
     }
     if (event.key !== tasks_storage_key && event.key !== null) {
         return;
