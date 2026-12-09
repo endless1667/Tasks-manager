@@ -69,6 +69,15 @@ function loadTasks() {
 
 const tasks = loadTasks();
 const task_elements = new Map();
+const tasks_with_pending_changes = new Set();
+
+// Avisa antes de sair da página se alguma tarefa tem alterações não salvas.
+window.addEventListener("beforeunload", (event) => {
+    if (tasks_with_pending_changes.size > 0) {
+        event.preventDefault();
+        event.returnValue = "";
+    }
+});
 const level_order = { low: 0, medium: 1, high: 2 };
 
 const summary_total = document.getElementById("summary-total");
@@ -238,18 +247,15 @@ function renderTask(task_data) {
     taskspan.classList.toggle("completed", task_data.completed);
     taskspan.setAttribute("aria-pressed", String(task_data.completed));
 
-    const updateTaskStatus = (status) => {
-        task_data.status = status;
-        task_data.completed = status === "completed";
+    const applyCompletedStyle = () => {
         taskspan.classList.toggle("completed", task_data.completed);
         taskspan.setAttribute("aria-pressed", String(task_data.completed));
         listitem.classList.toggle("is-completed", task_data.completed);
-        status_select.value = status;
-        sortTasks();
-        saveTasks();
     };
+    // Clicar no nome só muda o status no rascunho; vale depois de salvar.
     const toggleCompleted = () => {
-        updateTaskStatus(task_data.completed ? "todo" : "completed");
+        status_select.value = status_select.value === "completed" ? "todo" : "completed";
+        refreshPendingState();
     };
     taskspan.addEventListener("click", toggleCompleted);
     taskspan.addEventListener("keydown", (event) => {
@@ -270,12 +276,14 @@ function renderTask(task_data) {
     const description_counter = document.createElement("span");
     description_counter.className = "description-counter";
     description_counter.setAttribute("aria-live", "polite");
-    description_counter.textContent = `${task_description.value.length}/240`;
+    const updateDescriptionCounter = () => {
+        description_counter.textContent = `${task_description.value.length}/240`;
+    };
+    updateDescriptionCounter();
 
     task_description.addEventListener("input", () => {
-        task_data.description = task_description.value;
-        description_counter.textContent = `${task_description.value.length}/240`;
-        saveTasks();
+        updateDescriptionCounter();
+        refreshPendingState();
     });
     task_description.addEventListener("keydown", (event) => {
         if (event.key === "Enter" && !event.shiftKey) {
@@ -291,6 +299,7 @@ function renderTask(task_data) {
         window.clearInterval(timer_interval);
         listitem.remove();
         task_elements.delete(task_data);
+        tasks_with_pending_changes.delete(task_data);
         const task_index = tasks.indexOf(task_data);
         if (task_index !== -1) {
             tasks.splice(task_index, 1);
@@ -457,20 +466,15 @@ function renderTask(task_data) {
             ],
             task_data[field_name]
         );
-        select.addEventListener("change", () => {
-            task_data[field_name] = select.value;
-            sortTasks();
-            saveTasks();
-        });
+        select.addEventListener("change", refreshPendingState);
 
         label.appendChild(select);
-        return label;
+        return { label, select };
     };
 
-    priority_controls.append(
-        createLevelControl("Prioridade", "priority"),
-        createLevelControl("Urgência", "urgency")
-    );
+    const priority_control = createLevelControl("Prioridade", "priority");
+    const urgency_control = createLevelControl("Urgência", "urgency");
+    priority_controls.append(priority_control.label, urgency_control.label);
 
     const status_label = document.createElement("label");
     status_label.className = "status-label";
@@ -487,11 +491,69 @@ function renderTask(task_data) {
         ],
         task_data.status
     );
-    status_select.addEventListener("change", () => {
-        updateTaskStatus(status_select.value);
-    });
+    status_select.addEventListener("change", refreshPendingState);
     status_label.appendChild(status_select);
     priority_controls.appendChild(status_label);
+
+    // Alterações ficam em rascunho até clicar em Salvar; um clique aplica todas.
+    const countPendingChanges = () => [
+        task_description.value !== task_data.description,
+        priority_control.select.value !== task_data.priority,
+        urgency_control.select.value !== task_data.urgency,
+        status_select.value !== task_data.status
+    ].filter(Boolean).length;
+
+    const pending_note = document.createElement("span");
+    pending_note.className = "pending-note";
+    pending_note.setAttribute("aria-live", "polite");
+
+    function refreshPendingState() {
+        const pending_count = countPendingChanges();
+        const has_pending = pending_count > 0;
+        listitem.classList.toggle("has-pending", has_pending);
+        save_button.disabled = !has_pending;
+        cancel_button.disabled = !has_pending;
+        save_button.textContent = pending_count > 1
+            ? `Salvar tudo (${pending_count})`
+            : "Salvar";
+        pending_note.textContent = !has_pending
+            ? ""
+            : pending_count === 1
+                ? "1 alteração não salva"
+                : `${pending_count} alterações não salvas`;
+        if (has_pending) {
+            tasks_with_pending_changes.add(task_data);
+        } else {
+            tasks_with_pending_changes.delete(task_data);
+        }
+    }
+
+    const saveChanges = () => {
+        task_data.description = task_description.value;
+        task_data.priority = priority_control.select.value;
+        task_data.urgency = urgency_control.select.value;
+        task_data.status = status_select.value;
+        task_data.completed = task_data.status === "completed";
+        applyCompletedStyle();
+        refreshPendingState();
+        sortTasks();
+        saveTasks();
+    };
+
+    const cancelChanges = () => {
+        task_description.value = task_data.description;
+        updateDescriptionCounter();
+        priority_control.select.value = task_data.priority;
+        urgency_control.select.value = task_data.urgency;
+        status_select.value = task_data.status;
+        refreshPendingState();
+    };
+
+    const cancel_button = createButton("Cancelar", "cancel-button", cancelChanges);
+    const save_button = createButton("Salvar", "save-button", saveChanges);
+    const task_actions = document.createElement("div");
+    task_actions.className = "task-actions";
+    task_actions.append(pending_note, cancel_button, save_button);
 
     task_header.append(taskspan, delete_button);
     const description_container = document.createElement("div");
@@ -501,8 +563,10 @@ function renderTask(task_data) {
         task_header,
         timer_controls,
         priority_controls,
-        description_container
+        description_container,
+        task_actions
     );
+    refreshPendingState();
     task_elements.set(task_data, listitem);
     input_tasklist.appendChild(listitem);
 

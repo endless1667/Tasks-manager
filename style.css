@@ -294,6 +294,52 @@ li.is-completed {
     opacity: 0.75;
 }
 
+li.has-pending {
+    border-color: #fbbf24;
+    box-shadow: 0 0 0 2px #fbbf2455;
+    opacity: 1;
+}
+
+.task-actions {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 8px;
+}
+
+.pending-note {
+    margin-right: auto;
+    color: #fbbf24;
+    font-size: 0.8rem;
+}
+
+li .save-button {
+    padding: 6px 14px;
+    background: #16a34a;
+    color: #ffffff;
+    font-size: 0.8125rem;
+}
+
+li .save-button:hover {
+    background: #15803d;
+}
+
+li .cancel-button {
+    padding: 6px 10px;
+    background: #4b5563;
+    color: #ffffff;
+    font-size: 0.8125rem;
+}
+
+li .cancel-button:hover {
+    background: #374151;
+}
+
+li button:disabled {
+    opacity: 0.45;
+    pointer-events: none;
+}
+
 li button {
     flex: 0 0 auto;
     padding: 7px 10px;
