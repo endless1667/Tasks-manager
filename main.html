@@ -8,15 +8,28 @@
 </head>
 <body>
     <div class="app-layout">
-        <aside class="notes-panel">
-            <h2>Lembretes rápidos</h2>
-            <textarea id="quicknotes" placeholder="Anote algo para lembrar..." aria-label="Bloco de notas para lembretes"></textarea>
-        </aside>
+        <div class="sidebar">
+            <aside class="notes-panel">
+                <h2>Lembretes rápidos</h2>
+                <textarea id="quicknotes" placeholder="Anote algo para lembrar..." aria-label="Bloco de notas para lembretes"></textarea>
+            </aside>
+            <aside class="summary-panel" aria-labelledby="summary-title">
+                <h2 id="summary-title">Resumo</h2>
+                <dl class="summary-list">
+                    <div class="summary-group"><dt>A fazer</dt><dd class="summary-count" id="count-todo">0</dd><dd class="summary-names" id="names-todo"></dd></div>
+                    <div class="summary-group"><dt>Em andamento</dt><dd class="summary-count" id="count-in_progress">0</dd><dd class="summary-names" id="names-in_progress"></dd></div>
+                    <div class="summary-group"><dt>Em espera</dt><dd class="summary-count" id="count-waiting">0</dd><dd class="summary-names" id="names-waiting"></dd></div>
+                    <div class="summary-group summary-done"><dt>Concluídas</dt><dd class="summary-count" id="count-completed">0</dd><dd class="summary-names" id="names-completed"></dd></div>
+                </dl>
+                <div class="summary-progress" aria-hidden="true"><div id="summary-progress-bar" class="summary-progress-bar"></div></div>
+                <p id="summary-total" class="summary-total" aria-live="polite">Nenhuma tarefa</p>
+            </aside>
+        </div>
         <main class="main-content">
             <h1>Tarefas</h1>
             <div class="container">
                 <div class="task-form">
-                    <input id="input" type="text" placeholder="Digite o nome da tarefa e pressione Enter" aria-label="Nome da tarefa" required>
+                    <input id="input" type="text" placeholder="Digite o nome da tarefa e pressione Enter" aria-label="Nome da tarefa">
                 </div>
                 <ul id="tasklist"></ul>
             </div>

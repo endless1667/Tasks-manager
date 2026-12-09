@@ -13,17 +13,29 @@ body {
 
 .app-layout {
     display: grid;
-    grid-template-columns: minmax(330px, 290px) minmax(0, 680px);
+    grid-template-columns: 300px minmax(0, 680px);
     align-items: start;
-    justify-content: left;
+    justify-content: start;
     gap: 28px;
     width: min(100%, 1600px);
     margin: 0 auto;
 }
 
-.notes-panel {
+/* A coluna fica parada ao rolar; com muitas tarefas ela rola sozinha
+   para o resumo não ficar cortado abaixo da tela. */
+.sidebar {
     position: sticky;
     top: 24px;
+    display: grid;
+    gap: 20px;
+    max-height: calc(100vh - 48px);
+    overflow-y: auto;
+    /* Espaço para a sombra dos painéis não ser cortada pela rolagem. */
+    margin: -12px;
+    padding: 12px;
+}
+
+.notes-panel {
     padding: 22px;
     border: 2px solid #8003a79d;
     border-radius: 16px;
@@ -41,6 +53,106 @@ body {
     min-height: 190px;
     resize: vertical;
     line-height: 1.5;
+}
+
+.summary-panel {
+    padding: 18px 22px;
+    border: 2px solid #8003a79d;
+    border-radius: 16px;
+    background: #34384be8;
+    box-shadow: 0 8px 32px #a200ff45;
+}
+
+.summary-panel h2 {
+    margin: 0 0 12px;
+    color: #ffffff;
+    font-size: 1.1rem;
+}
+
+.summary-list {
+    display: grid;
+    gap: 6px;
+    margin: 0;
+}
+
+.summary-group {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    column-gap: 12px;
+    font-size: 0.9rem;
+}
+
+.summary-list dt {
+    color: #dcdcdc;
+}
+
+.summary-list dd {
+    margin: 0;
+}
+
+.summary-count {
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+}
+
+.summary-list .summary-names {
+    display: grid;
+    grid-column: 1 / -1;
+    gap: 2px;
+    margin: 4px 0 4px 10px;
+    padding-left: 8px;
+    border-left: 2px solid #8003a79d;
+}
+
+.summary-list .summary-names[hidden] {
+    display: none;
+}
+
+.summary-name {
+    overflow: hidden;
+    color: #c4c4c4;
+    font-size: 0.8rem;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.summary-done dt,
+.summary-done .summary-name {
+    color: #94a3b8;
+    text-decoration: line-through;
+}
+
+.summary-progress {
+    height: 6px;
+    margin-top: 14px;
+    overflow: hidden;
+    border-radius: 999px;
+    background: #3b3b3b;
+}
+
+.summary-progress-bar {
+    width: 0;
+    height: 100%;
+    background: linear-gradient(90deg, #2604be, #b505c5);
+    transition: width 0.3s;
+}
+
+.summary-total {
+    margin: 8px 0 0;
+    color: #dcdcdc;
+    font-size: 0.8rem;
+}
+
+/* Telas largas: resumo fixo no canto superior direito. */
+@media (min-width: 1400px) {
+    .summary-panel {
+        position: fixed;
+        top: 24px;
+        right: 24px;
+        width: 240px;
+        max-height: calc(100vh - 48px);
+        overflow-y: auto;
+    }
 }
 
 .main-content {
@@ -83,14 +195,15 @@ textarea {
     border-radius: 10px;
     outline: none;
     background: #3b3b3b;
-    color: #ffffffc4;
+    color: #f1f1f1;
     font: inherit;
     transition: border-color 0.2s, box-shadow 0.2s;
 }
 
+/* Texto de exemplo mais apagado que o texto digitado. */
 input::placeholder,
 textarea::placeholder {
-    color: #fafafad2;
+    color: #ffffff8c;
 }
 
 input:focus,
@@ -120,7 +233,7 @@ button:active {
 }
 
 button:focus-visible,
-li span:focus-visible {
+.task-title:focus-visible {
     outline: 3px solid rgba(255, 255, 255, 0.5);
     outline-offset: 2px;
 }
@@ -172,7 +285,7 @@ li {
     gap: 10px;
 }
 
-li span {
+li .task-title {
     min-width: 0;
     overflow-wrap: anywhere;
     cursor: pointer;
@@ -181,10 +294,21 @@ li span {
 }
 
 .completed {
-    color: #64748b;
+    color: #94a3b8;
     text-decoration: line-through;
 }
 
+li.is-completed {
+    opacity: 0.75;
+}
+
+li.has-pending {
+    border-color: #fbbf24;
+    box-shadow: 0 0 0 2px #fbbf2455;
+    opacity: 1;
+}
+
+/* Botões da tarefa: estilo base (Excluir) e depois as variações. */
 li button {
     flex: 0 0 auto;
     padding: 7px 10px;
@@ -195,6 +319,46 @@ li button {
 
 li button:hover {
     background: #e69696;
+}
+
+.task-actions {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 8px;
+}
+
+.pending-note {
+    margin-right: auto;
+    color: #fbbf24;
+    font-size: 0.8rem;
+}
+
+li .save-button {
+    padding: 6px 14px;
+    background: #16a34a;
+    color: #ffffff;
+    font-size: 0.8125rem;
+}
+
+li .save-button:hover {
+    background: #15803d;
+}
+
+li .cancel-button {
+    padding: 6px 10px;
+    background: #4b5563;
+    color: #ffffff;
+    font-size: 0.8125rem;
+}
+
+li .cancel-button:hover {
+    background: #374151;
+}
+
+li button:disabled {
+    opacity: 0.45;
+    pointer-events: none;
 }
 
 .timer-controls {
@@ -265,7 +429,7 @@ li .timer-button:hover {
     border: 1px solid #ffffffa8;
     border-radius: 8px;
     background: #3b3b3b;
-    color: #ffffffc4;
+    color: #f1f1f1;
     font: inherit;
 }
 
@@ -278,6 +442,29 @@ li .timer-button:hover {
     border-color: #b505c5;
     box-shadow: 0 0 0 3px rgba(200, 9, 238, 0.15);
     outline: none;
+}
+
+@media (max-width: 900px) {
+    body {
+        padding: 32px 24px;
+    }
+
+    .app-layout {
+        grid-template-columns: minmax(0, 1fr);
+        width: min(100%, 680px);
+    }
+
+    .sidebar {
+        position: static;
+        max-height: none;
+        overflow: visible;
+        margin: 0;
+        padding: 0;
+    }
+
+    .notes-panel textarea {
+        min-height: 110px;
+    }
 }
 
 @media (max-width: 420px) {
@@ -296,20 +483,5 @@ li .timer-button:hover {
 
     h1 {
         margin-bottom: 20px;
-    }
-}
-
-@media (max-width: 260px) {
-    .app-layout {
-        grid-template-columns: minmax(0, 1fr);
-        width: min(100%, 680px);
-    }
-
-    .notes-panel {
-        position: static;
-    }
-
-    .notes-panel textarea {
-        min-height: 110px;
     }
 }

@@ -69,19 +69,66 @@ function loadTasks() {
 
 const tasks = loadTasks();
 const task_elements = new Map();
+const task_cleanups = new Map();
+const tasks_with_pending_changes = new Set();
+const timers_finished_while_away = [];
 const level_order = { low: 0, medium: 1, high: 2 };
 
+const summary_total = document.getElementById("summary-total");
+const summary_progress_bar = document.getElementById("summary-progress-bar");
+
+function updateSummary() {
+    const counts = { todo: 0, in_progress: 0, waiting: 0, completed: 0 };
+    const names = { todo: [], in_progress: [], waiting: [], completed: [] };
+    tasks.forEach((task) => {
+        counts[task.status] += 1;
+        names[task.status].push(task.text);
+    });
+    Object.entries(counts).forEach(([status, count]) => {
+        document.getElementById(`count-${status}`).textContent = String(count);
+
+        const names_element = document.getElementById(`names-${status}`);
+        names_element.replaceChildren(
+            ...names[status].map((name) => {
+                const name_element = document.createElement("span");
+                name_element.className = "summary-name";
+                name_element.textContent = name;
+                name_element.title = name;
+                return name_element;
+            })
+        );
+        names_element.hidden = count === 0;
+    });
+
+    const total = tasks.length;
+    summary_total.textContent = total === 0
+        ? "Nenhuma tarefa"
+        : `${counts.completed} de ${total} concluídas`;
+    summary_progress_bar.style.width = total === 0
+        ? "0%"
+        : `${(counts.completed / total) * 100}%`;
+}
+
 function sortTasks() {
+    // Concluídas sempre no fim; depois por prioridade e urgência.
     tasks.sort((first_task, second_task) =>
+        Number(first_task.completed) - Number(second_task.completed) ||
         level_order[second_task.priority] - level_order[first_task.priority] ||
         level_order[second_task.urgency] - level_order[first_task.urgency]
     );
+
+    // Mover um elemento no DOM tira o foco dele; guarda e devolve o foco.
+    const focused_element = document.activeElement;
     tasks.forEach((task) => {
         const task_element = task_elements.get(task);
         if (task_element) {
             input_tasklist.appendChild(task_element);
         }
     });
+    if (focused_element && focused_element !== document.activeElement && focused_element.isConnected) {
+        focused_element.focus();
+    }
+    updateSummary();
 }
 
 function saveTasks() {
@@ -117,24 +164,47 @@ function createButton(label, className, onClick) {
     return button;
 }
 
+function createSelect(className, aria_label, options, value) {
+    const select = document.createElement("select");
+    select.className = className;
+    select.setAttribute("aria-label", aria_label);
+    options.forEach(([option_value, text]) => {
+        const option = document.createElement("option");
+        option.value = option_value;
+        option.textContent = text;
+        select.appendChild(option);
+    });
+    select.value = value;
+    return select;
+}
+
 function formatTime(seconds) {
     const minutes = Math.floor(seconds / 60);
     const remaining_seconds = seconds % 60;
     return `${String(minutes).padStart(2, "0")}:${String(remaining_seconds).padStart(2, "0")}`;
 }
 
-function notifyTimerFinished(task_text) {
+// Aceita um nome ou uma lista de nomes; vários timers geram um único aviso.
+function notifyTimerFinished(task_names) {
+    const names = [].concat(task_names);
+    if (names.length === 0) {
+        return;
+    }
+    const single = names.length === 1;
     if ("Notification" in window && Notification.permission === "granted") {
         try {
-            new Notification(`Timer concluído: ${task_text}`, {
-                body: "O tempo desta tarefa acabou."
-            });
+            new Notification(
+                single ? `Timer concluído: ${names[0]}` : `${names.length} timers concluídos`,
+                { body: single ? "O tempo desta tarefa acabou." : names.join(", ") }
+            );
             return;
         } catch (error) {
             console.error("Não foi possível exibir a notificação do timer.", error);
         }
     }
-    alert(`O tempo da tarefa "${task_text}" acabou.`);
+    alert(single
+        ? `O tempo da tarefa "${names[0]}" acabou.`
+        : `O tempo destas tarefas acabou:\n- ${names.join("\n- ")}`);
 }
 
 function addTask() {
@@ -167,27 +237,29 @@ function addTask() {
 function renderTask(task_data) {
     const task_text = task_data.text;
     const listitem = document.createElement("li");
+    listitem.classList.toggle("is-completed", task_data.completed);
     const task_header = document.createElement("div");
     task_header.className = "task-header";
 
     const taskspan = document.createElement("span");
+    taskspan.className = "task-title";
     taskspan.textContent = task_text;
     taskspan.tabIndex = 0;
     taskspan.setAttribute("role", "button");
     taskspan.setAttribute("aria-label", `Alterar conclusão da tarefa: ${task_text}`);
-    taskspan.classList.toggle("completed", task_data.completed);
-    taskspan.setAttribute("aria-pressed", String(task_data.completed));
 
-    const updateTaskStatus = (status) => {
-        task_data.status = status;
-        task_data.completed = status === "completed";
-        taskspan.classList.toggle("completed", task_data.completed);
-        taskspan.setAttribute("aria-pressed", String(task_data.completed));
-        status_select.value = status;
-        saveTasks();
+    const applyCompletedStyle = () => {
+        listitem.classList.toggle("is-completed", task_data.completed);
     };
+    // Clicar no nome só muda o status no rascunho; vale depois de salvar.
+    // Desmarcar volta ao status salvo (ex.: "Em andamento"), não a "A fazer".
     const toggleCompleted = () => {
-        updateTaskStatus(task_data.completed ? "todo" : "completed");
+        if (status_select.value !== "completed") {
+            status_select.value = "completed";
+        } else {
+            status_select.value = task_data.status === "completed" ? "todo" : task_data.status;
+        }
+        refreshPendingState();
     };
     taskspan.addEventListener("click", toggleCompleted);
     taskspan.addEventListener("keydown", (event) => {
@@ -208,12 +280,14 @@ function renderTask(task_data) {
     const description_counter = document.createElement("span");
     description_counter.className = "description-counter";
     description_counter.setAttribute("aria-live", "polite");
-    description_counter.textContent = `${task_description.value.length}/240`;
+    const updateDescriptionCounter = () => {
+        description_counter.textContent = `${task_description.value.length}/240`;
+    };
+    updateDescriptionCounter();
 
     task_description.addEventListener("input", () => {
-        task_data.description = task_description.value;
-        description_counter.textContent = `${task_description.value.length}/240`;
-        saveTasks();
+        updateDescriptionCounter();
+        refreshPendingState();
     });
     task_description.addEventListener("keydown", (event) => {
         if (event.key === "Enter" && !event.shiftKey) {
@@ -223,13 +297,19 @@ function renderTask(task_data) {
     });
 
     const delete_button = createButton("Excluir", "delete-button", () => {
+        if (!window.confirm(`Excluir a tarefa "${task_text}"?`)) {
+            return;
+        }
         window.clearInterval(timer_interval);
         listitem.remove();
         task_elements.delete(task_data);
+        task_cleanups.delete(task_data);
+        tasks_with_pending_changes.delete(task_data);
         const task_index = tasks.indexOf(task_data);
         if (task_index !== -1) {
             tasks.splice(task_index, 1);
         }
+        updateSummary();
         saveTasks();
     });
 
@@ -285,17 +365,21 @@ function renderTask(task_data) {
         }, 1000);
     };
 
+    const pauseTimer = () => {
+        window.clearInterval(timer_interval);
+        timer_interval = null;
+        task_data.remainingSeconds = Math.max(
+            0,
+            Math.ceil((task_data.timerEndsAt - Date.now()) / 1000)
+        );
+        task_data.timerEndsAt = null;
+        start_pause_button.textContent = "Continuar";
+        updateDisplay();
+    };
+
     const startTimer = () => {
         if (timer_interval !== null) {
-            window.clearInterval(timer_interval);
-            timer_interval = null;
-            task_data.remainingSeconds = Math.max(
-                0,
-                Math.ceil((task_data.timerEndsAt - Date.now()) / 1000)
-            );
-            task_data.timerEndsAt = null;
-            start_pause_button.textContent = "Continuar";
-            updateDisplay();
+            pauseTimer();
             saveTasks();
             return;
         }
@@ -329,7 +413,7 @@ function renderTask(task_data) {
 
     const start_pause_button = createButton("Iniciar", "timer-button", startTimer);
 
-    const reset_button = createButton("reset", "timer-button", () => {
+    const reset_button = createButton("Reiniciar", "timer-button", () => {
         window.clearInterval(timer_interval);
         timer_interval = null;
         duration_input.value = String(task_data.durationMinutes);
@@ -381,59 +465,113 @@ function renderTask(task_data) {
         label.className = "priority-label";
         label.append(document.createTextNode(`${label_text}: `));
 
-        const select = document.createElement("select");
-        select.className = "priority-select";
-        select.setAttribute("aria-label", `${label_text} da tarefa: ${task_text}`);
-        [
-            ["high", "Alta"],
-            ["medium", "Média"],
-            ["low", "Baixa"]
-        ].forEach(([value, text]) => {
-            const option = document.createElement("option");
-            option.value = value;
-            option.textContent = text;
-            select.appendChild(option);
-        });
-        select.value = task_data[field_name];
-        select.addEventListener("change", () => {
-            task_data[field_name] = select.value;
-            sortTasks();
-            saveTasks();
-        });
+        const select = createSelect(
+            "priority-select",
+            `${label_text} da tarefa: ${task_text}`,
+            [
+                ["high", "Alta"],
+                ["medium", "Média"],
+                ["low", "Baixa"]
+            ],
+            task_data[field_name]
+        );
+        select.addEventListener("change", refreshPendingState);
 
         label.appendChild(select);
-        return label;
+        return { label, select };
     };
 
-    priority_controls.append(
-        createLevelControl("Prioridade", "priority"),
-        createLevelControl("Urgência", "urgency")
-    );
+    const priority_control = createLevelControl("Prioridade", "priority");
+    const urgency_control = createLevelControl("Urgência", "urgency");
+    priority_controls.append(priority_control.label, urgency_control.label);
 
     const status_label = document.createElement("label");
     status_label.className = "status-label";
     status_label.append(document.createTextNode("Status: "));
 
-    const status_select = document.createElement("select");
-    status_select.className = "status-select";
-    status_select.setAttribute("aria-label", `Status da tarefa: ${task_text}`);
-    [
-        ["in_progress", "Em andamento"],
-        ["completed", "Completo"],
-        ["todo", "A fazer"],
-        ["waiting", "Em espera"]
-    ].forEach(([value, text]) => {
-        const option = document.createElement("option");
-        option.value = value;
-        option.textContent = text;
-        status_select.appendChild(option);
-    });
-    status_select.value = task_data.status;
-    status_select.addEventListener("change", () => {
-        updateTaskStatus(status_select.value);
-    });
+    const status_select = createSelect(
+        "status-select",
+        `Status da tarefa: ${task_text}`,
+        [
+            ["todo", "A fazer"],
+            ["in_progress", "Em andamento"],
+            ["waiting", "Em espera"],
+            ["completed", "Concluída"]
+        ],
+        task_data.status
+    );
+    status_select.addEventListener("change", refreshPendingState);
     status_label.appendChild(status_select);
     priority_controls.appendChild(status_label);
+
+    // Alterações ficam em rascunho até clicar em Salvar; um clique aplica todas.
+    const countPendingChanges = () => [
+        task_description.value !== task_data.description,
+        priority_control.select.value !== task_data.priority,
+        urgency_control.select.value !== task_data.urgency,
+        status_select.value !== task_data.status
+    ].filter(Boolean).length;
+
+    const pending_note = document.createElement("span");
+    pending_note.className = "pending-note";
+    pending_note.setAttribute("aria-live", "polite");
+
+    function refreshPendingState() {
+        const pending_count = countPendingChanges();
+        const has_pending = pending_count > 0;
+        // O risco e o leitor de tela seguem o status escolhido na hora,
+        // mesmo antes de salvar; Cancelar desfaz.
+        const draft_completed = status_select.value === "completed";
+        taskspan.classList.toggle("completed", draft_completed);
+        taskspan.setAttribute("aria-pressed", String(draft_completed));
+        listitem.classList.toggle("has-pending", has_pending);
+        save_button.disabled = !has_pending;
+        cancel_button.disabled = !has_pending;
+        save_button.textContent = pending_count > 1
+            ? `Salvar tudo (${pending_count})`
+            : "Salvar";
+        pending_note.textContent = !has_pending
+            ? ""
+            : pending_count === 1
+                ? "1 alteração não salva"
+                : `${pending_count} alterações não salvas`;
+        if (has_pending) {
+            tasks_with_pending_changes.add(task_data);
+        } else {
+            tasks_with_pending_changes.delete(task_data);
+        }
+    }
+
+    const saveChanges = () => {
+        task_data.description = task_description.value;
+        task_data.priority = priority_control.select.value;
+        task_data.urgency = urgency_control.select.value;
+        task_data.status = status_select.value;
+        task_data.completed = task_data.status === "completed";
+        // Tarefa concluída não precisa mais do timer: pausa para não avisar depois.
+        if (task_data.completed && timer_interval !== null) {
+            pauseTimer();
+        }
+        applyCompletedStyle();
+        refreshPendingState();
+        sortTasks();
+        saveTasks();
+    };
+
+    const cancelChanges = () => {
+        task_description.value = task_data.description;
+        updateDescriptionCounter();
+        priority_control.select.value = task_data.priority;
+        urgency_control.select.value = task_data.urgency;
+        status_select.value = task_data.status;
+        refreshPendingState();
+    };
+
+    const cancel_button = createButton("Cancelar", "cancel-button", cancelChanges);
+    const save_button = createButton("Salvar", "save-button", saveChanges);
+    const task_actions = document.createElement("div");
+    task_actions.className = "task-actions";
+    task_actions.append(pending_note, cancel_button, save_button);
 
     task_header.append(taskspan, delete_button);
     const description_container = document.createElement("div");
@@ -443,29 +581,83 @@ function renderTask(task_data) {
         task_header,
         timer_controls,
         priority_controls,
-        description_container
+        description_container,
+        task_actions
     );
+    refreshPendingState();
     task_elements.set(task_data, listitem);
+    task_cleanups.set(task_data, () => window.clearInterval(timer_interval));
     input_tasklist.appendChild(listitem);
 
     if (task_data.timerEndsAt !== null) {
         if (task_data.remainingSeconds <= 0) {
+            // Terminou com a página fechada: avisa depois de montar a lista toda.
             task_data.timerEndsAt = null;
             updateDisplay();
             saveTasks();
-            notifyTimerFinished(task_text);
+            timers_finished_while_away.push(task_text);
         } else {
             runTimer();
         }
+    } else if (
+        task_data.remainingSeconds > 0 &&
+        task_data.remainingSeconds < task_data.durationMinutes * 60
+    ) {
+        start_pause_button.textContent = "Continuar";
     }
 }
 
-sortTasks();
-tasks.forEach(renderTask);
+// Desmonta a lista atual (parando os timers) e monta de novo a partir de `tasks`.
+function renderAllTasks() {
+    task_cleanups.forEach((stopTimer) => stopTimer());
+    task_elements.forEach((task_element) => task_element.remove());
+    task_cleanups.clear();
+    task_elements.clear();
+    tasks_with_pending_changes.clear();
+    sortTasks();
+    tasks.forEach(renderTask);
+}
+
+renderAllTasks();
+// Avisa só depois da lista aparecer na tela, num único aviso.
+window.setTimeout(() => {
+    notifyTimerFinished(timers_finished_while_away.splice(0));
+}, 300);
 
 input_element.addEventListener("keydown", (event) => {
     if (event.key === "Enter") {
         event.preventDefault();
         addTask();
+    }
+});
+
+// Avisa antes de sair da página se alguma tarefa tem alterações não salvas.
+window.addEventListener("beforeunload", (event) => {
+    if (tasks_with_pending_changes.size > 0) {
+        event.preventDefault();
+        event.returnValue = "";
+    }
+});
+
+// Mantém várias abas em sincronia: quando outra aba grava, esta recarrega
+// os dados em vez de sobrescrevê-los no próximo salvamento.
+window.addEventListener("storage", (event) => {
+    if (event.storageArea !== window.localStorage) {
+        return;
+    }
+    if (event.key === quick_notes_storage_key || event.key === null) {
+        quick_notes.value = window.localStorage.getItem(quick_notes_storage_key) || "";
+    }
+    if (event.key !== tasks_storage_key && event.key !== null) {
+        return;
+    }
+
+    const had_pending_changes = tasks_with_pending_changes.size > 0;
+    tasks.splice(0, tasks.length, ...loadTasks());
+    renderAllTasks();
+    // O aviso de timer já é dado pela aba que gravou.
+    timers_finished_while_away.length = 0;
+    if (had_pending_changes) {
+        alert("A lista de tarefas foi alterada em outra aba. As alterações não salvas desta aba foram descartadas.");
     }
 });
