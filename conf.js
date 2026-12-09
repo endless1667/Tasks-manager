@@ -69,15 +69,9 @@ function loadTasks() {
 
 const tasks = loadTasks();
 const task_elements = new Map();
+const task_cleanups = new Map();
 const tasks_with_pending_changes = new Set();
-
-// Avisa antes de sair da página se alguma tarefa tem alterações não salvas.
-window.addEventListener("beforeunload", (event) => {
-    if (tasks_with_pending_changes.size > 0) {
-        event.preventDefault();
-        event.returnValue = "";
-    }
-});
+const timers_finished_while_away = [];
 const level_order = { low: 0, medium: 1, high: 2 };
 
 const summary_total = document.getElementById("summary-total");
@@ -190,18 +184,27 @@ function formatTime(seconds) {
     return `${String(minutes).padStart(2, "0")}:${String(remaining_seconds).padStart(2, "0")}`;
 }
 
-function notifyTimerFinished(task_text) {
+// Aceita um nome ou uma lista de nomes; vários timers geram um único aviso.
+function notifyTimerFinished(task_names) {
+    const names = [].concat(task_names);
+    if (names.length === 0) {
+        return;
+    }
+    const single = names.length === 1;
     if ("Notification" in window && Notification.permission === "granted") {
         try {
-            new Notification(`Timer concluído: ${task_text}`, {
-                body: "O tempo desta tarefa acabou."
-            });
+            new Notification(
+                single ? `Timer concluído: ${names[0]}` : `${names.length} timers concluídos`,
+                { body: single ? "O tempo desta tarefa acabou." : names.join(", ") }
+            );
             return;
         } catch (error) {
             console.error("Não foi possível exibir a notificação do timer.", error);
         }
     }
-    alert(`O tempo da tarefa "${task_text}" acabou.`);
+    alert(single
+        ? `O tempo da tarefa "${names[0]}" acabou.`
+        : `O tempo destas tarefas acabou:\n- ${names.join("\n- ")}`);
 }
 
 function addTask() {
@@ -244,17 +247,18 @@ function renderTask(task_data) {
     taskspan.tabIndex = 0;
     taskspan.setAttribute("role", "button");
     taskspan.setAttribute("aria-label", `Alterar conclusão da tarefa: ${task_text}`);
-    taskspan.classList.toggle("completed", task_data.completed);
-    taskspan.setAttribute("aria-pressed", String(task_data.completed));
 
     const applyCompletedStyle = () => {
-        taskspan.classList.toggle("completed", task_data.completed);
-        taskspan.setAttribute("aria-pressed", String(task_data.completed));
         listitem.classList.toggle("is-completed", task_data.completed);
     };
     // Clicar no nome só muda o status no rascunho; vale depois de salvar.
+    // Desmarcar volta ao status salvo (ex.: "Em andamento"), não a "A fazer".
     const toggleCompleted = () => {
-        status_select.value = status_select.value === "completed" ? "todo" : "completed";
+        if (status_select.value !== "completed") {
+            status_select.value = "completed";
+        } else {
+            status_select.value = task_data.status === "completed" ? "todo" : task_data.status;
+        }
         refreshPendingState();
     };
     taskspan.addEventListener("click", toggleCompleted);
@@ -299,6 +303,7 @@ function renderTask(task_data) {
         window.clearInterval(timer_interval);
         listitem.remove();
         task_elements.delete(task_data);
+        task_cleanups.delete(task_data);
         tasks_with_pending_changes.delete(task_data);
         const task_index = tasks.indexOf(task_data);
         if (task_index !== -1) {
@@ -360,17 +365,21 @@ function renderTask(task_data) {
         }, 1000);
     };
 
+    const pauseTimer = () => {
+        window.clearInterval(timer_interval);
+        timer_interval = null;
+        task_data.remainingSeconds = Math.max(
+            0,
+            Math.ceil((task_data.timerEndsAt - Date.now()) / 1000)
+        );
+        task_data.timerEndsAt = null;
+        start_pause_button.textContent = "Continuar";
+        updateDisplay();
+    };
+
     const startTimer = () => {
         if (timer_interval !== null) {
-            window.clearInterval(timer_interval);
-            timer_interval = null;
-            task_data.remainingSeconds = Math.max(
-                0,
-                Math.ceil((task_data.timerEndsAt - Date.now()) / 1000)
-            );
-            task_data.timerEndsAt = null;
-            start_pause_button.textContent = "Continuar";
-            updateDisplay();
+            pauseTimer();
             saveTasks();
             return;
         }
@@ -510,6 +519,11 @@ function renderTask(task_data) {
     function refreshPendingState() {
         const pending_count = countPendingChanges();
         const has_pending = pending_count > 0;
+        // O risco e o leitor de tela seguem o status escolhido na hora,
+        // mesmo antes de salvar; Cancelar desfaz.
+        const draft_completed = status_select.value === "completed";
+        taskspan.classList.toggle("completed", draft_completed);
+        taskspan.setAttribute("aria-pressed", String(draft_completed));
         listitem.classList.toggle("has-pending", has_pending);
         save_button.disabled = !has_pending;
         cancel_button.disabled = !has_pending;
@@ -534,6 +548,10 @@ function renderTask(task_data) {
         task_data.urgency = urgency_control.select.value;
         task_data.status = status_select.value;
         task_data.completed = task_data.status === "completed";
+        // Tarefa concluída não precisa mais do timer: pausa para não avisar depois.
+        if (task_data.completed && timer_interval !== null) {
+            pauseTimer();
+        }
         applyCompletedStyle();
         refreshPendingState();
         sortTasks();
@@ -568,14 +586,16 @@ function renderTask(task_data) {
     );
     refreshPendingState();
     task_elements.set(task_data, listitem);
+    task_cleanups.set(task_data, () => window.clearInterval(timer_interval));
     input_tasklist.appendChild(listitem);
 
     if (task_data.timerEndsAt !== null) {
         if (task_data.remainingSeconds <= 0) {
+            // Terminou com a página fechada: avisa depois de montar a lista toda.
             task_data.timerEndsAt = null;
             updateDisplay();
             saveTasks();
-            notifyTimerFinished(task_text);
+            timers_finished_while_away.push(task_text);
         } else {
             runTimer();
         }
@@ -587,12 +607,57 @@ function renderTask(task_data) {
     }
 }
 
-sortTasks();
-tasks.forEach(renderTask);
+// Desmonta a lista atual (parando os timers) e monta de novo a partir de `tasks`.
+function renderAllTasks() {
+    task_cleanups.forEach((stopTimer) => stopTimer());
+    task_elements.forEach((task_element) => task_element.remove());
+    task_cleanups.clear();
+    task_elements.clear();
+    tasks_with_pending_changes.clear();
+    sortTasks();
+    tasks.forEach(renderTask);
+}
+
+renderAllTasks();
+// Avisa só depois da lista aparecer na tela, num único aviso.
+window.setTimeout(() => {
+    notifyTimerFinished(timers_finished_while_away.splice(0));
+}, 300);
 
 input_element.addEventListener("keydown", (event) => {
     if (event.key === "Enter") {
         event.preventDefault();
         addTask();
+    }
+});
+
+// Avisa antes de sair da página se alguma tarefa tem alterações não salvas.
+window.addEventListener("beforeunload", (event) => {
+    if (tasks_with_pending_changes.size > 0) {
+        event.preventDefault();
+        event.returnValue = "";
+    }
+});
+
+// Mantém várias abas em sincronia: quando outra aba grava, esta recarrega
+// os dados em vez de sobrescrevê-los no próximo salvamento.
+window.addEventListener("storage", (event) => {
+    if (event.storageArea !== window.localStorage) {
+        return;
+    }
+    if (event.key === quick_notes_storage_key || event.key === null) {
+        quick_notes.value = window.localStorage.getItem(quick_notes_storage_key) || "";
+    }
+    if (event.key !== tasks_storage_key && event.key !== null) {
+        return;
+    }
+
+    const had_pending_changes = tasks_with_pending_changes.size > 0;
+    tasks.splice(0, tasks.length, ...loadTasks());
+    renderAllTasks();
+    // O aviso de timer já é dado pela aba que gravou.
+    timers_finished_while_away.length = 0;
+    if (had_pending_changes) {
+        alert("A lista de tarefas foi alterada em outra aba. As alterações não salvas desta aba foram descartadas.");
     }
 });

@@ -21,11 +21,18 @@ body {
     margin: 0 auto;
 }
 
+/* A coluna fica parada ao rolar; com muitas tarefas ela rola sozinha
+   para o resumo não ficar cortado abaixo da tela. */
 .sidebar {
     position: sticky;
     top: 24px;
     display: grid;
     gap: 20px;
+    max-height: calc(100vh - 48px);
+    overflow-y: auto;
+    /* Espaço para a sombra dos painéis não ser cortada pela rolagem. */
+    margin: -12px;
+    padding: 12px;
 }
 
 .notes-panel {
@@ -188,14 +195,15 @@ textarea {
     border-radius: 10px;
     outline: none;
     background: #3b3b3b;
-    color: #ffffffc4;
+    color: #f1f1f1;
     font: inherit;
     transition: border-color 0.2s, box-shadow 0.2s;
 }
 
+/* Texto de exemplo mais apagado que o texto digitado. */
 input::placeholder,
 textarea::placeholder {
-    color: #fafafad2;
+    color: #ffffff8c;
 }
 
 input:focus,
@@ -300,6 +308,19 @@ li.has-pending {
     opacity: 1;
 }
 
+/* Botões da tarefa: estilo base (Excluir) e depois as variações. */
+li button {
+    flex: 0 0 auto;
+    padding: 7px 10px;
+    background: #f1cdcd;
+    color: #ce1919;
+    font-size: 0.875rem;
+}
+
+li button:hover {
+    background: #e69696;
+}
+
 .task-actions {
     display: flex;
     align-items: center;
@@ -338,18 +359,6 @@ li .cancel-button:hover {
 li button:disabled {
     opacity: 0.45;
     pointer-events: none;
-}
-
-li button {
-    flex: 0 0 auto;
-    padding: 7px 10px;
-    background: #f1cdcd;
-    color: #ce1919;
-    font-size: 0.875rem;
-}
-
-li button:hover {
-    background: #e69696;
 }
 
 .timer-controls {
@@ -420,7 +429,7 @@ li .timer-button:hover {
     border: 1px solid #ffffffa8;
     border-radius: 8px;
     background: #3b3b3b;
-    color: #ffffffc4;
+    color: #f1f1f1;
     font: inherit;
 }
 
@@ -447,6 +456,10 @@ li .timer-button:hover {
 
     .sidebar {
         position: static;
+        max-height: none;
+        overflow: visible;
+        margin: 0;
+        padding: 0;
     }
 
     .notes-panel textarea {
