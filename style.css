@@ -11,11 +11,32 @@ body {
     font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
 }
 
+.storage-warning {
+    position: fixed;
+    z-index: 1;
+    top: 12px;
+    left: 50%;
+    width: min(90%, 680px);
+    margin: 0;
+    padding: 10px 14px;
+    transform: translateX(-50%);
+    border: 1px solid #fbbf24;
+    border-radius: 8px;
+    background: #422006;
+    color: #fef3c7;
+    font-size: 0.9rem;
+    text-align: center;
+}
+
+.storage-warning[hidden] {
+    display: none;
+}
+
 .app-layout {
     display: grid;
     grid-template-columns: 300px minmax(0, 680px);
     align-items: start;
-    justify-content: start;
+    justify-content: center;
     gap: 28px;
     width: min(100%, 1600px);
     margin: 0 auto;
@@ -56,7 +77,7 @@ body {
 }
 
 .summary-panel {
-    padding: 18px 22px;
+    padding: 22px 26px;
     border: 2px solid #8003a79d;
     border-radius: 16px;
     background: #34384be8;
@@ -64,14 +85,14 @@ body {
 }
 
 .summary-panel h2 {
-    margin: 0 0 12px;
+    margin: 0 0 14px;
     color: #ffffff;
-    font-size: 1.1rem;
+    font-size: 1.25rem;
 }
 
 .summary-list {
     display: grid;
-    gap: 6px;
+    gap: 8px;
     margin: 0;
 }
 
@@ -79,7 +100,7 @@ body {
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;
     column-gap: 12px;
-    font-size: 0.9rem;
+    font-size: 1rem;
 }
 
 .summary-list dt {
@@ -111,7 +132,7 @@ body {
 .summary-name {
     overflow: hidden;
     color: #c4c4c4;
-    font-size: 0.8rem;
+    font-size: 0.875rem;
     text-overflow: ellipsis;
     white-space: nowrap;
 }
@@ -123,7 +144,7 @@ body {
 }
 
 .summary-progress {
-    height: 6px;
+    height: 8px;
     margin-top: 14px;
     overflow: hidden;
     border-radius: 999px;
@@ -140,18 +161,45 @@ body {
 .summary-total {
     margin: 8px 0 0;
     color: #dcdcdc;
-    font-size: 0.8rem;
+    font-size: 0.875rem;
 }
 
-/* Telas largas: resumo fixo no canto superior direito. */
-@media (min-width: 1400px) {
+/* Telas largas: três colunas centralizadas, com lembretes à esquerda,
+   tarefas no meio e o resumo à direita. Cada painel lateral fica parado
+   ao rolar. */
+@media (min-width: 1360px) {
+    body {
+        padding-right: 32px;
+        padding-left: 32px;
+    }
+
+    .app-layout {
+        grid-template-columns: 280px minmax(0, 680px) 280px;
+        grid-template-areas: "notes main summary";
+    }
+
+    .sidebar {
+        display: contents;
+    }
+
+    .notes-panel,
     .summary-panel {
-        position: fixed;
+        position: sticky;
         top: 24px;
-        right: 24px;
-        width: 240px;
+    }
+
+    .notes-panel {
+        grid-area: notes;
+    }
+
+    .summary-panel {
+        grid-area: summary;
         max-height: calc(100vh - 48px);
         overflow-y: auto;
+    }
+
+    .main-content {
+        grid-area: main;
     }
 }
 
@@ -181,9 +229,110 @@ h1 {
     box-shadow: 5px 10px 82px #a200ff7e;
 }
 
+/* Campo de criação com o botão "Criar tarefa" ao lado. */
 .task-form {
     display: grid;
-    grid-template-columns: minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 10px;
+}
+
+.task-input-wrapper {
+    position: relative;
+    min-width: 0;
+}
+
+.add-task-button {
+    white-space: nowrap;
+}
+
+/* Lista de criadas recentemente, aberta abaixo do campo. */
+.recent-panel {
+    position: absolute;
+    z-index: 2;
+    top: calc(100% + 6px);
+    right: 0;
+    left: 0;
+    max-height: 280px;
+    padding: 8px;
+    overflow-y: auto;
+    border: 1px solid #8003a79d;
+    border-radius: 10px;
+    background: #2a2d3d;
+    box-shadow: 0 10px 30px #00000080;
+}
+
+.recent-panel[hidden] {
+    display: none;
+}
+
+.recent-title {
+    margin: 2px 6px 6px;
+    color: #c4c4c4;
+    font-size: 0.75rem;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+}
+
+.recent-item {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.recent-panel .recent-name {
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    padding: 8px 10px;
+    background: transparent;
+    color: #f1f1f1;
+    font-weight: 500;
+    text-align: left;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.recent-panel .recent-name:hover {
+    background: #3b3f55;
+}
+
+.recent-panel .recent-remove {
+    flex: 0 0 auto;
+    width: 30px;
+    height: 30px;
+    padding: 0;
+    background: transparent;
+    color: #fca5a5;
+    font-size: 1.1rem;
+    line-height: 1;
+}
+
+.recent-panel .recent-remove:hover {
+    background: #7f1d1d;
+    color: #ffffff;
+}
+
+.list-toolbar {
+    display: flex;
+    justify-content: flex-end;
+    margin-top: 12px;
+}
+
+.delete-all-button {
+    padding: 7px 12px;
+    border: 1px solid #fca5a5;
+    background: transparent;
+    color: #fecaca;
+    font-size: 0.8125rem;
+}
+
+.delete-all-button:hover {
+    background: #7f1d1d;
+}
+
+.delete-all-button:disabled {
+    opacity: 0.45;
+    pointer-events: none;
 }
 
 input,
@@ -479,6 +628,10 @@ li .timer-button:hover {
     .notes-panel,
     .container {
         padding: 18px;
+    }
+
+    .task-form {
+        grid-template-columns: minmax(0, 1fr);
     }
 
     h1 {

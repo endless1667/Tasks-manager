@@ -1,8 +1,21 @@
 const input_element = document.getElementById("input");
 const input_tasklist = document.getElementById("tasklist");
 const quick_notes = document.getElementById("quicknotes");
+const storage_warning = document.getElementById("storage-warning");
+const add_task_button = document.getElementById("add-task-button");
+const delete_all_button = document.getElementById("delete-all-button");
+const recent_panel = document.getElementById("recent-panel");
+const recent_list = document.getElementById("recent-list");
 const quick_notes_storage_key = "checklist.quickNotes";
 const tasks_storage_key = "checklist.tasks.v1";
+const recent_storage_key = "checklist.recentTasks";
+const recent_limit = 10;
+let has_unsaved_task_changes = false;
+let has_unsaved_notes = false;
+
+function updateStorageWarning() {
+    storage_warning.hidden = !has_unsaved_task_changes && !has_unsaved_notes;
+}
 
 function loadTasks() {
     try {
@@ -71,6 +84,7 @@ const tasks = loadTasks();
 const task_elements = new Map();
 const task_cleanups = new Map();
 const tasks_with_pending_changes = new Set();
+const tasks_with_unapplied_durations = new Set();
 const timers_finished_while_away = [];
 const level_order = { low: 0, medium: 1, high: 2 };
 
@@ -101,6 +115,7 @@ function updateSummary() {
     });
 
     const total = tasks.length;
+    delete_all_button.disabled = total === 0;
     summary_total.textContent = total === 0
         ? "Nenhuma tarefa"
         : `${counts.completed} de ${total} concluídas`;
@@ -131,11 +146,17 @@ function sortTasks() {
     updateSummary();
 }
 
-function saveTasks() {
+function saveTasks(tasks_to_save = tasks) {
     try {
-        window.localStorage.setItem(tasks_storage_key, JSON.stringify(tasks));
+        window.localStorage.setItem(tasks_storage_key, JSON.stringify(tasks_to_save));
+        has_unsaved_task_changes = false;
+        updateStorageWarning();
+        return true;
     } catch (error) {
         console.error("Não foi possível salvar as tarefas.", error);
+        has_unsaved_task_changes = true;
+        updateStorageWarning();
+        return false;
     }
 }
 
@@ -148,8 +169,12 @@ try {
 quick_notes.addEventListener("input", () => {
     try {
         window.localStorage.setItem(quick_notes_storage_key, quick_notes.value);
+        has_unsaved_notes = false;
+        updateStorageWarning();
     } catch (error) {
         console.error("Não foi possível salvar os lembretes.", error);
+        has_unsaved_notes = true;
+        updateStorageWarning();
     }
 });
 
@@ -207,6 +232,107 @@ function notifyTimerFinished(task_names) {
         : `O tempo destas tarefas acabou:\n- ${names.join("\n- ")}`);
 }
 
+// Histórico de nomes criados recentemente (mais recente primeiro). É só uma
+// lista de sugestões: remover um nome daqui não apaga nenhuma tarefa.
+function loadRecentNames() {
+    try {
+        const saved = JSON.parse(window.localStorage.getItem(recent_storage_key) || "[]");
+        return Array.isArray(saved)
+            ? saved.filter((name) => typeof name === "string" && name.trim() !== "").slice(0, recent_limit)
+            : [];
+    } catch (error) {
+        console.error("Não foi possível carregar o histórico de tarefas recentes.", error);
+        return [];
+    }
+}
+
+let recent_names = loadRecentNames();
+
+function saveRecentNames() {
+    try {
+        window.localStorage.setItem(recent_storage_key, JSON.stringify(recent_names));
+    } catch (error) {
+        console.error("Não foi possível salvar o histórico de tarefas recentes.", error);
+    }
+}
+
+function rememberRecentName(task_text) {
+    const key = task_text.toLocaleLowerCase();
+    recent_names = [
+        task_text,
+        ...recent_names.filter((name) => name.toLocaleLowerCase() !== key)
+    ].slice(0, recent_limit);
+    saveRecentNames();
+}
+
+function removeRecentName(task_text) {
+    recent_names = recent_names.filter((name) => name !== task_text);
+    saveRecentNames();
+    renderRecentPanel();
+    input_element.focus();
+}
+
+function hideRecentPanel() {
+    recent_panel.hidden = true;
+    input_element.setAttribute("aria-expanded", "false");
+}
+
+// Mostra os recentes que combinam com o que já foi digitado no campo.
+function renderRecentPanel() {
+    if (document.activeElement !== input_element) {
+        hideRecentPanel();
+        return;
+    }
+    const filter = input_element.value.trim().toLocaleLowerCase();
+    const visible_names = recent_names.filter((name) =>
+        name.toLocaleLowerCase().includes(filter)
+    );
+
+    recent_list.replaceChildren(
+        ...visible_names.map((name) => {
+            const item = document.createElement("div");
+            item.className = "recent-item";
+
+            const use_button = createButton(name, "recent-name", () => {
+                input_element.value = name;
+                hideRecentPanel();
+                input_element.focus();
+            });
+            use_button.title = `Usar "${name}" como nome da nova tarefa`;
+
+            const remove_button = createButton("×", "recent-remove", () => {
+                removeRecentName(name);
+            });
+            remove_button.setAttribute("aria-label", `Remover "${name}" do histórico`);
+            remove_button.title = "Remover do histórico";
+
+            item.append(use_button, remove_button);
+            return item;
+        })
+    );
+
+    const has_items = visible_names.length > 0;
+    recent_panel.hidden = !has_items;
+    input_element.setAttribute("aria-expanded", String(has_items));
+}
+
+function deleteAllTasks() {
+    if (tasks.length === 0) {
+        return;
+    }
+    const message = tasks.length === 1
+        ? "Excluir a única tarefa da lista? Não é possível desfazer."
+        : `Excluir todas as ${tasks.length} tarefas? Não é possível desfazer.`;
+    if (!window.confirm(message)) {
+        return;
+    }
+    if (!saveTasks([])) {
+        return;
+    }
+    tasks.splice(0);
+    renderAllTasks();
+}
+
 function addTask() {
     const task_text = input_element.value.trim();
     if (task_text === "") {
@@ -214,6 +340,8 @@ function addTask() {
         input_element.focus();
         return;
     }
+    rememberRecentName(task_text);
+    hideRecentPanel();
 
     const task_data = {
         text: task_text,
@@ -232,6 +360,8 @@ function addTask() {
     saveTasks();
     input_element.value = "";
     input_element.focus();
+    // Ao voltar o foco para o campo, o histórico abriria de novo; mantém fechado.
+    hideRecentPanel();
 }
 
 function renderTask(task_data) {
@@ -305,6 +435,7 @@ function renderTask(task_data) {
         task_elements.delete(task_data);
         task_cleanups.delete(task_data);
         tasks_with_pending_changes.delete(task_data);
+        tasks_with_unapplied_durations.delete(task_data);
         const task_index = tasks.indexOf(task_data);
         if (task_index !== -1) {
             tasks.splice(task_index, 1);
@@ -418,6 +549,7 @@ function renderTask(task_data) {
         timer_interval = null;
         duration_input.value = String(task_data.durationMinutes);
         duration_is_dirty = false;
+        tasks_with_unapplied_durations.delete(task_data);
         task_data.remainingSeconds = task_data.durationMinutes * 60;
         task_data.timerEndsAt = null;
         updateDisplay();
@@ -426,7 +558,12 @@ function renderTask(task_data) {
     });
 
     duration_input.addEventListener("input", () => {
-        duration_is_dirty = true;
+        duration_is_dirty = duration_input.value !== String(task_data.durationMinutes);
+        if (duration_is_dirty) {
+            tasks_with_unapplied_durations.add(task_data);
+        } else {
+            tasks_with_unapplied_durations.delete(task_data);
+        }
     });
 
     duration_input.addEventListener("keydown", (event) => {
@@ -442,6 +579,7 @@ function renderTask(task_data) {
             task_data.remainingSeconds = task_data.durationMinutes * 60;
             task_data.timerEndsAt = null;
             duration_is_dirty = false;
+            tasks_with_unapplied_durations.delete(task_data);
             updateDisplay();
             start_pause_button.textContent = "Iniciar";
             saveTasks();
@@ -543,19 +681,40 @@ function renderTask(task_data) {
     }
 
     const saveChanges = () => {
-        task_data.description = task_description.value;
-        task_data.priority = priority_control.select.value;
-        task_data.urgency = urgency_control.select.value;
-        task_data.status = status_select.value;
-        task_data.completed = task_data.status === "completed";
-        // Tarefa concluída não precisa mais do timer: pausa para não avisar depois.
-        if (task_data.completed && timer_interval !== null) {
-            pauseTimer();
+        const updates = {
+            description: task_description.value,
+            priority: priority_control.select.value,
+            urgency: urgency_control.select.value,
+            status: status_select.value,
+            completed: status_select.value === "completed"
+        };
+        const should_pause_timer = updates.completed && timer_interval !== null;
+        if (should_pause_timer) {
+            updates.remainingSeconds = Math.max(
+                0,
+                Math.ceil((task_data.timerEndsAt - Date.now()) / 1000)
+            );
+            updates.timerEndsAt = null;
+        }
+
+        const tasks_to_save = tasks.map((task) =>
+            task === task_data ? { ...task, ...updates } : task
+        );
+        if (!saveTasks(tasks_to_save)) {
+            refreshPendingState();
+            return;
+        }
+
+        Object.assign(task_data, updates);
+        if (should_pause_timer) {
+            window.clearInterval(timer_interval);
+            timer_interval = null;
+            start_pause_button.textContent = "Continuar";
+            updateDisplay();
         }
         applyCompletedStyle();
         refreshPendingState();
         sortTasks();
-        saveTasks();
     };
 
     const cancelChanges = () => {
@@ -614,6 +773,7 @@ function renderAllTasks() {
     task_cleanups.clear();
     task_elements.clear();
     tasks_with_pending_changes.clear();
+    tasks_with_unapplied_durations.clear();
     sortTasks();
     tasks.forEach(renderTask);
 }
@@ -628,12 +788,31 @@ input_element.addEventListener("keydown", (event) => {
     if (event.key === "Enter") {
         event.preventDefault();
         addTask();
+    } else if (event.key === "Escape") {
+        hideRecentPanel();
     }
+});
+add_task_button.addEventListener("click", addTask);
+delete_all_button.addEventListener("click", deleteAllTasks);
+
+// Histórico de recentes: abre ao clicar/focar no campo e filtra ao digitar.
+input_element.addEventListener("focus", renderRecentPanel);
+input_element.addEventListener("click", renderRecentPanel);
+input_element.addEventListener("input", renderRecentPanel);
+input_element.addEventListener("blur", hideRecentPanel);
+// Clicar na lista não tira o foco do campo, para ela não fechar antes do clique.
+recent_panel.addEventListener("mousedown", (event) => {
+    event.preventDefault();
 });
 
 // Avisa antes de sair da página se alguma tarefa tem alterações não salvas.
 window.addEventListener("beforeunload", (event) => {
-    if (tasks_with_pending_changes.size > 0) {
+    if (
+        tasks_with_pending_changes.size > 0 ||
+        tasks_with_unapplied_durations.size > 0 ||
+        has_unsaved_task_changes ||
+        has_unsaved_notes
+    ) {
         event.preventDefault();
         event.returnValue = "";
     }
@@ -648,13 +827,22 @@ window.addEventListener("storage", (event) => {
     if (event.key === quick_notes_storage_key || event.key === null) {
         quick_notes.value = window.localStorage.getItem(quick_notes_storage_key) || "";
     }
+    if (event.key === recent_storage_key || event.key === null) {
+        recent_names = loadRecentNames();
+        renderRecentPanel();
+    }
     if (event.key !== tasks_storage_key && event.key !== null) {
         return;
     }
 
-    const had_pending_changes = tasks_with_pending_changes.size > 0;
+    const had_pending_changes =
+        tasks_with_pending_changes.size > 0 ||
+        tasks_with_unapplied_durations.size > 0 ||
+        has_unsaved_task_changes;
     tasks.splice(0, tasks.length, ...loadTasks());
     renderAllTasks();
+    has_unsaved_task_changes = false;
+    updateStorageWarning();
     // O aviso de timer já é dado pela aba que gravou.
     timers_finished_while_away.length = 0;
     if (had_pending_changes) {
