@@ -6,7 +6,7 @@ body {
     min-height: 100vh;
     margin: 0;
     padding: 40px 32px;
-    background: #030d1df5;
+    background: #000b1df5;
     color: #f1f1f1;
     font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
 }
@@ -216,7 +216,7 @@ body.is-resizing {
 .summary-progress-bar {
     width: 0;
     height: 100%;
-    background: linear-gradient(90deg, #2604be, #b505c5);
+    background: linear-gradient(90deg, #1d0491, #b505c5);
     transition: width 0.3s;
 }
 
@@ -234,7 +234,7 @@ h1 {
     margin: 0 0 40px;
     color: #f8f8f8e8;
     padding: 8px 28px;
-    background: linear-gradient(90deg, #2604be, #160172);
+    background: linear-gradient(90deg, #150947, #1e0397);
     border-radius: 15px;
     font-size: clamp(2rem, 5vw, 2.5rem);
     font-weight: 700;
@@ -248,7 +248,7 @@ h1 {
     padding: 28px;
     border: 4px solid #8003a79d;
     border-radius: 18px;
-    background: #727272c5;
+    background: #4e4e4ec5;
     box-shadow: 5px 10px 82px #a200ff7e;
 }
 
@@ -425,7 +425,7 @@ li {
     padding: 16px;
     border: 1px solid #d4d4d4;
     border-radius: 12px;
-    background: #030169cc;
+    background: #150947;
     text-align: left;
 }
 
