@@ -11,23 +11,13 @@
         Não foi possível salvar as alterações. Elas continuam disponíveis nesta aba; verifique o armazenamento e tente novamente.
     </p>
     <div class="app-layout">
-        <div class="sidebar">
-            <aside class="notes-panel">
-                <h2>Lembretes rápidos</h2>
-                <textarea id="quicknotes" placeholder="Anote algo para lembrar..." aria-label="Bloco de notas para lembretes"></textarea>
-            </aside>
-            <aside class="summary-panel" aria-labelledby="summary-title">
-                <h2 id="summary-title">Resumo</h2>
-                <dl class="summary-list">
-                    <div class="summary-group"><dt>A fazer</dt><dd class="summary-count" id="count-todo">0</dd><dd class="summary-names" id="names-todo"></dd></div>
-                    <div class="summary-group"><dt>Em andamento</dt><dd class="summary-count" id="count-in_progress">0</dd><dd class="summary-names" id="names-in_progress"></dd></div>
-                    <div class="summary-group"><dt>Em espera</dt><dd class="summary-count" id="count-waiting">0</dd><dd class="summary-names" id="names-waiting"></dd></div>
-                    <div class="summary-group summary-done"><dt>Concluídas</dt><dd class="summary-count" id="count-completed">0</dd><dd class="summary-names" id="names-completed"></dd></div>
-                </dl>
-                <div class="summary-progress" aria-hidden="true"><div id="summary-progress-bar" class="summary-progress-bar"></div></div>
-                <p id="summary-total" class="summary-total" aria-live="polite">Nenhuma tarefa</p>
-            </aside>
-        </div>
+        <aside id="notes-panel" class="notes-panel side-panel" aria-labelledby="notes-title">
+            <div class="panel-header">
+                <h2 id="notes-title">Lembretes rápidos</h2>
+            </div>
+            <textarea id="quicknotes" placeholder="Anote algo para lembrar..." aria-label="Bloco de notas para lembretes"></textarea>
+        </aside>
+        <div class="column-resizer" data-panel="notes" role="separator" aria-orientation="vertical" aria-controls="notes-panel" aria-label="Largura dos lembretes" title="Arraste para mudar a largura (duplo clique restaura)" tabindex="0"></div>
         <main class="main-content">
             <h1>Tarefas</h1>
             <div class="container">
@@ -39,15 +29,30 @@
                             <div id="recent-list" class="recent-list"></div>
                         </div>
                     </div>
-                    <button id="add-task-button" type="button" class="add-task-button">Criar tarefa</button>
+                    <button id="add-task-button" type="button" class="add-task-button">Criar</button>
                 </div>
                 <div class="list-toolbar">
-                    <button id="delete-all-button" type="button" class="delete-all-button">Excluir todas as tarefas</button>
+                    <button id="delete-all-button" type="button" class="delete-all-button">Excluir tudo</button>
                 </div>
                 <ul id="tasklist"></ul>
             </div>
         </main>
+        <div class="column-resizer" data-panel="summary" role="separator" aria-orientation="vertical" aria-controls="summary-panel" aria-label="Largura do resumo" title="Arraste para mudar a largura (duplo clique restaura)" tabindex="0"></div>
+        <aside id="summary-panel" class="summary-panel side-panel" aria-labelledby="summary-title">
+            <div class="panel-header">
+                <h2 id="summary-title">Resumo</h2>
+            </div>
+            <dl class="summary-list">
+                <div class="summary-group"><dt>A fazer</dt><dd class="summary-count" id="count-todo">0</dd><dd class="summary-names" id="names-todo"></dd></div>
+                <div class="summary-group"><dt>Em andamento</dt><dd class="summary-count" id="count-in_progress">0</dd><dd class="summary-names" id="names-in_progress"></dd></div>
+                <div class="summary-group"><dt>Em espera</dt><dd class="summary-count" id="count-waiting">0</dd><dd class="summary-names" id="names-waiting"></dd></div>
+                <div class="summary-group summary-done"><dt>Concluídas</dt><dd class="summary-count" id="count-completed">0</dd><dd class="summary-names" id="names-completed"></dd></div>
+            </dl>
+            <div class="summary-progress" aria-hidden="true"><div id="summary-progress-bar" class="summary-progress-bar"></div></div>
+            <p id="summary-total" class="summary-total" aria-live="polite">Nenhuma tarefa</p>
+        </aside>
     </div>
     <script src="conf.js"></script>
+    <script src="layout.js"></script>
 </body>
 </html>
