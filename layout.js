@@ -119,7 +119,11 @@ for (const resizer of column_resizers) {
         if (event.button !== 0 || !three_columns_query.matches) {
             return;
         }
+        // O preventDefault evita selecionar texto ao arrastar, mas também impede
+        // o clique de dar foco à divisória; o foco é dado aqui para as setas do
+        // teclado funcionarem logo depois.
         event.preventDefault();
+        resizer.focus({ preventScroll: true });
         const start_x = event.clientX;
         const start_width = visibleWidths()[panel];
         resizer.setPointerCapture(event.pointerId);

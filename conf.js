@@ -279,6 +279,11 @@ function hideRecentPanel() {
 
 // Mostra os recentes que combinam com o que já foi digitado no campo.
 function renderRecentPanel() {
+    // Se o foco está num botão da lista (teclado), ele volta ao campo antes de
+    // a lista ser refeita; senão sumiria junto com o botão.
+    if (recent_panel.contains(document.activeElement)) {
+        input_element.focus();
+    }
     if (document.activeElement !== input_element) {
         hideRecentPanel();
         return;
@@ -294,9 +299,11 @@ function renderRecentPanel() {
             item.className = "recent-item";
 
             const use_button = createButton(name, "recent-name", () => {
+                // O foco vem antes: vindo do teclado, focar o campo depois
+                // reabriria a lista.
+                input_element.focus();
                 input_element.value = name;
                 hideRecentPanel();
-                input_element.focus();
             });
             use_button.title = `Usar "${name}" como nome da nova tarefa`;
 
@@ -790,6 +797,19 @@ input_element.addEventListener("keydown", (event) => {
         addTask();
     } else if (event.key === "Escape") {
         hideRecentPanel();
+    } else if (event.key === "Tab") {
+        // Fecha antes de o navegador mover o foco: assim ele vai para "Criar"
+        // em vez de cair num botão da lista que some no mesmo instante.
+        hideRecentPanel();
+    } else if (event.key === "ArrowDown" && !event.shiftKey && !event.ctrlKey && !event.metaKey) {
+        // Seta para baixo entra na lista de recentes (com Shift ou Ctrl a seta
+        // segue o uso normal no texto, como selecionar até o fim).
+        renderRecentPanel();
+        const first_name = recent_list.querySelector(".recent-name");
+        if (!recent_panel.hidden && first_name) {
+            event.preventDefault();
+            first_name.focus();
+        }
     }
 });
 add_task_button.addEventListener("click", addTask);
@@ -799,7 +819,41 @@ delete_all_button.addEventListener("click", deleteAllTasks);
 input_element.addEventListener("focus", renderRecentPanel);
 input_element.addEventListener("click", renderRecentPanel);
 input_element.addEventListener("input", renderRecentPanel);
-input_element.addEventListener("blur", hideRecentPanel);
+// A lista fecha quando o foco sai do campo e da própria lista; ir de um para
+// o outro (pelas setas) não fecha.
+input_element.addEventListener("blur", (event) => {
+    if (!recent_panel.contains(event.relatedTarget)) {
+        hideRecentPanel();
+    }
+});
+recent_panel.addEventListener("focusout", (event) => {
+    if (event.relatedTarget !== input_element && !recent_panel.contains(event.relatedTarget)) {
+        hideRecentPanel();
+    }
+});
+// Dentro da lista, as setas passam de um nome a outro (subir do primeiro
+// volta ao campo) e Esc fecha a lista e volta ao campo.
+recent_panel.addEventListener("keydown", (event) => {
+    if (event.key === "Escape") {
+        event.preventDefault();
+        input_element.focus();
+        hideRecentPanel();
+        return;
+    }
+    if (event.key !== "ArrowDown" && event.key !== "ArrowUp") {
+        return;
+    }
+    event.preventDefault();
+    const name_buttons = [...recent_list.querySelectorAll(".recent-name")];
+    const item = event.target.closest(".recent-item");
+    const index = item ? name_buttons.indexOf(item.querySelector(".recent-name")) : -1;
+    const next = index + (event.key === "ArrowDown" ? 1 : -1);
+    if (next < 0) {
+        input_element.focus();
+    } else if (next < name_buttons.length) {
+        name_buttons[next].focus();
+    }
+});
 // Clicar na lista não tira o foco do campo, para ela não fechar antes do clique.
 recent_panel.addEventListener("mousedown", (event) => {
     event.preventDefault();
