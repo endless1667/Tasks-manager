@@ -6,20 +6,85 @@ const add_task_button = document.getElementById("add-task-button");
 const delete_all_button = document.getElementById("delete-all-button");
 const recent_panel = document.getElementById("recent-panel");
 const recent_list = document.getElementById("recent-list");
-const quick_notes_storage_key = "checklist.quickNotes";
-const tasks_storage_key = "checklist.tasks.v1";
-const recent_storage_key = "checklist.recentTasks";
-const recent_limit = 10;
+const quick_notes_storage_key = tasksApi.storagePrefix + tasksDoc.storageKeys.notes;
+const tasks_storage_key = tasksApi.storagePrefix + tasksDoc.storageKeys.tasks;
+const recent_storage_key = tasksApi.storagePrefix + tasksDoc.storageKeys.recent;
 let has_unsaved_task_changes = false;
 let has_unsaved_notes = false;
+let has_new_ids = false;
+// A lista de tarefas e os lembretes como esta aba os leu ou gravou por último.
+let known_tasks_text = null;
+let known_notes = "";
+// Ver waitForOtherTabs.
+let catching_up = null;
 
 function updateStorageWarning() {
     storage_warning.hidden = !has_unsaved_task_changes && !has_unsaved_notes;
 }
 
+// Grava no navegador e, com uma conta aberta, agenda o envio ao servidor. Agenda
+// mesmo se não couber, para o aviso da conta não continuar dizendo "Salvo".
+function writeStored(key, value) {
+    if (window.tasksSync && window.tasksSync.hasLeft()) {
+        return;
+    }
+    try {
+        window.localStorage.setItem(key, value);
+    } finally {
+        if (window.tasksSync) {
+            window.tasksSync.scheduleSync();
+        }
+    }
+}
+
+// Com um aviso ou uma pergunta do navegador na tela, a aba fica parada, e o que
+// as outras gravaram só aparece para ela aos poucos, no instante depois de ele
+// fechar. Até lá esta aba não relê nem grava nada, para a lista antiga não
+// cobrir a nova.
+function waitForOtherTabs() {
+    const wait = (async () => {
+        // Várias voltas, em vez de um prazo só: com a página ocupada, ele venceria
+        // antes de as gravações chegarem. A primeira volta só acontece com a
+        // pergunta já fechada (a de sair da página abre depois desta chamada).
+        for (let turn = 0; turn < 6; turn += 1) {
+            await new Promise((resolve) => window.setTimeout(resolve, 10));
+        }
+        // Outro aviso pode ter aberto nesse meio-tempo; vale a espera dele.
+        if (catching_up === wait) {
+            catching_up = null;
+        }
+    })();
+    catching_up = wait;
+}
+
+function showDialog(name, message) {
+    const answer = window[name](message);
+    waitForOtherTabs();
+    return answer;
+}
+
+async function catchUp() {
+    while (catching_up) {
+        await catching_up;
+    }
+}
+
+function showAlert(message) {
+    showDialog("alert", message);
+}
+
+// Quando responde, a lista já está em dia: pode ter mudado durante a pergunta.
+async function askConfirm(message) {
+    const answer = showDialog("confirm", message);
+    await catchUp();
+    return answer;
+}
+
+// Devolve null se o que está gravado não dá para ler.
 function loadTasks() {
     try {
         const saved_tasks = window.localStorage.getItem(tasks_storage_key);
+        known_tasks_text = saved_tasks;
         if (!saved_tasks) {
             return [];
         }
@@ -29,62 +94,32 @@ function loadTasks() {
             throw new TypeError("Os dados salvos das tarefas não são uma lista.");
         }
 
+        has_new_ids = false;
         return parsed_tasks
-            .filter((task) => {
-                const is_valid = task && typeof task.text === "string" && task.text.trim() !== "";
-                if (!is_valid) {
-                    console.error("Uma tarefa salva tem formato inválido e foi ignorada.", task);
+            .map((saved_task) => {
+                const task = tasksDoc.readTask(saved_task);
+                if (!task) {
+                    console.error("Uma tarefa salva tem formato inválido e foi ignorada.", saved_task);
+                } else if (task.id !== saved_task.id) {
+                    has_new_ids = true;
                 }
-                return is_valid;
+                return task;
             })
-            .map((task) => {
-                const duration_minutes =
-                    Number.isInteger(task.durationMinutes) &&
-                    task.durationMinutes >= 1 &&
-                    task.durationMinutes <= 1440
-                        ? task.durationMinutes
-                        : 25;
-                const ends_at = Number.isFinite(task.timerEndsAt)
-                    ? task.timerEndsAt
-                    : null;
-                const remaining_seconds = Number.isFinite(task.remainingSeconds)
-                    ? Math.max(0, Math.min(task.remainingSeconds, duration_minutes * 60))
-                    : duration_minutes * 60;
-                const status = ["in_progress", "completed", "todo", "waiting"].includes(task.status)
-                    ? task.status
-                    : task.completed === true
-                        ? "completed"
-                        : "todo";
-
-                return {
-                    text: task.text,
-                    description: typeof task.description === "string" ? task.description : "",
-                    completed: status === "completed",
-                    status: status,
-                    priority: ["low", "medium", "high"].includes(task.priority)
-                        ? task.priority
-                        : "medium",
-                    urgency: ["low", "medium", "high"].includes(task.urgency)
-                        ? task.urgency
-                        : "medium",
-                    durationMinutes: duration_minutes,
-                    remainingSeconds: ends_at === null
-                        ? remaining_seconds
-                        : Math.max(0, Math.ceil((ends_at - Date.now()) / 1000)),
-                    timerEndsAt: ends_at
-                };
-            });
+            .filter(Boolean);
     } catch (error) {
         console.error("Não foi possível carregar as tarefas salvas.", error);
-        return [];
+        return null;
     }
 }
 
-const tasks = loadTasks();
+const tasks = loadTasks() || [];
 const task_elements = new Map();
 const task_cleanups = new Map();
+const task_controls = new Map();
 const tasks_with_pending_changes = new Set();
 const tasks_with_unapplied_durations = new Set();
+// Ver restoreDraft.
+const draft_origins = new Map();
 const timers_finished_while_away = [];
 const level_order = { low: 0, medium: 1, high: 2 };
 
@@ -124,7 +159,7 @@ function updateSummary() {
         : `${(counts.completed / total) * 100}%`;
 }
 
-function sortTasks() {
+function sortTasks(focus_options) {
     // Concluídas sempre no fim; depois por prioridade e urgência.
     tasks.sort((first_task, second_task) =>
         Number(first_task.completed) - Number(second_task.completed) ||
@@ -132,25 +167,55 @@ function sortTasks() {
         level_order[second_task.urgency] - level_order[first_task.urgency]
     );
 
-    // Mover um elemento no DOM tira o foco dele; guarda e devolve o foco.
+    // Mover um elemento no DOM tira o foco dele: só sai do lugar o cartão que
+    // precisa, e o foco é guardado e devolvido.
     const focused_element = document.activeElement;
-    tasks.forEach((task) => {
-        const task_element = task_elements.get(task);
-        if (task_element) {
-            input_tasklist.appendChild(task_element);
+    const cards = tasks.map((task) => task_elements.get(task)).filter(Boolean);
+    cards.forEach((card, index) => {
+        if (input_tasklist.children[index] !== card) {
+            input_tasklist.insertBefore(card, input_tasklist.children[index]);
         }
     });
     if (focused_element && focused_element !== document.activeElement && focused_element.isConnected) {
-        focused_element.focus();
+        focused_element.focus(focus_options);
     }
     updateSummary();
 }
 
+// Outra aba pode ter gravado sem esta saber (ex.: esta estava suspensa em
+// segundo plano e um timer dela acabou de terminar). Nesse caso junta as duas
+// listas, em vez de gravar a antiga por cima da nova.
+function joinOtherTabs(tasks_to_save) {
+    const stored_text = window.localStorage.getItem(tasks_storage_key);
+    if (stored_text === null || stored_text === known_tasks_text) {
+        return tasks_to_save;
+    }
+    const createDoc = (list) => tasksDoc.createDoc({ tasks: list });
+    const readDoc = (text) => {
+        try {
+            return createDoc(JSON.parse(text));
+        } catch (error) {
+            return null;
+        }
+    };
+    const stored_doc = readDoc(stored_text);
+    if (!stored_doc) {
+        return tasks_to_save;
+    }
+    return tasksMerge.mergeDocs(readDoc(known_tasks_text), createDoc(tasks_to_save), stored_doc).tasks;
+}
+
 function saveTasks(tasks_to_save = tasks) {
     try {
-        window.localStorage.setItem(tasks_storage_key, JSON.stringify(tasks_to_save));
+        const joined_tasks = joinOtherTabs(tasks_to_save);
+        writeStored(tasks_storage_key, JSON.stringify(joined_tasks));
+        known_tasks_text = JSON.stringify(tasks_to_save);
         has_unsaved_task_changes = false;
         updateStorageWarning();
+        if (joined_tasks !== tasks_to_save) {
+            // Falta mostrar o que veio da outra aba.
+            window.setTimeout(() => catchUp().then(reloadTasks), 0);
+        }
         return true;
     } catch (error) {
         console.error("Não foi possível salvar as tarefas.", error);
@@ -160,15 +225,27 @@ function saveTasks(tasks_to_save = tasks) {
     }
 }
 
+function loadNotes() {
+    return window.localStorage.getItem(quick_notes_storage_key) || "";
+}
+
 try {
-    quick_notes.value = window.localStorage.getItem(quick_notes_storage_key) || "";
+    known_notes = loadNotes();
+    quick_notes.value = known_notes;
 } catch (error) {
     console.error("Não foi possível carregar os lembretes salvos.", error);
 }
 
-quick_notes.addEventListener("input", () => {
+function saveNotes() {
     try {
-        window.localStorage.setItem(quick_notes_storage_key, quick_notes.value);
+        const stored_notes = loadNotes();
+        // Outra aba gravou sem esta saber: junta os dois textos.
+        const notes = stored_notes === known_notes
+            ? quick_notes.value
+            : tasksMerge.mergeNotes(known_notes, quick_notes.value, stored_notes);
+        writeStored(quick_notes_storage_key, notes);
+        known_notes = notes;
+        showNotes(notes);
         has_unsaved_notes = false;
         updateStorageWarning();
     } catch (error) {
@@ -176,7 +253,9 @@ quick_notes.addEventListener("input", () => {
         has_unsaved_notes = true;
         updateStorageWarning();
     }
-});
+}
+
+quick_notes.addEventListener("input", saveNotes);
 
 function createButton(label, className, onClick) {
     const button = document.createElement("button");
@@ -192,6 +271,7 @@ function createButton(label, className, onClick) {
 function createSelect(className, aria_label, options, value) {
     const select = document.createElement("select");
     select.className = className;
+    select.autocomplete = "off";
     select.setAttribute("aria-label", aria_label);
     options.forEach(([option_value, text]) => {
         const option = document.createElement("option");
@@ -227,7 +307,7 @@ function notifyTimerFinished(task_names) {
             console.error("Não foi possível exibir a notificação do timer.", error);
         }
     }
-    alert(single
+    showAlert(single
         ? `O tempo da tarefa "${names[0]}" acabou.`
         : `O tempo destas tarefas acabou:\n- ${names.join("\n- ")}`);
 }
@@ -238,7 +318,7 @@ function loadRecentNames() {
     try {
         const saved = JSON.parse(window.localStorage.getItem(recent_storage_key) || "[]");
         return Array.isArray(saved)
-            ? saved.filter((name) => typeof name === "string" && name.trim() !== "").slice(0, recent_limit)
+            ? saved.filter((name) => typeof name === "string" && name.trim() !== "").slice(0, tasksDoc.recentLimit)
             : [];
     } catch (error) {
         console.error("Não foi possível carregar o histórico de tarefas recentes.", error);
@@ -250,7 +330,7 @@ let recent_names = loadRecentNames();
 
 function saveRecentNames() {
     try {
-        window.localStorage.setItem(recent_storage_key, JSON.stringify(recent_names));
+        writeStored(recent_storage_key, JSON.stringify(recent_names));
     } catch (error) {
         console.error("Não foi possível salvar o histórico de tarefas recentes.", error);
     }
@@ -261,7 +341,7 @@ function rememberRecentName(task_text) {
     recent_names = [
         task_text,
         ...recent_names.filter((name) => name.toLocaleLowerCase() !== key)
-    ].slice(0, recent_limit);
+    ].slice(0, tasksDoc.recentLimit);
     saveRecentNames();
 }
 
@@ -279,6 +359,11 @@ function hideRecentPanel() {
 
 // Mostra os recentes que combinam com o que já foi digitado no campo.
 function renderRecentPanel() {
+    // Se o foco está num botão da lista (teclado), ele volta ao campo antes de
+    // a lista ser refeita; senão sumiria junto com o botão.
+    if (recent_panel.contains(document.activeElement)) {
+        input_element.focus();
+    }
     if (document.activeElement !== input_element) {
         hideRecentPanel();
         return;
@@ -294,9 +379,11 @@ function renderRecentPanel() {
             item.className = "recent-item";
 
             const use_button = createButton(name, "recent-name", () => {
+                // O foco vem antes: vindo do teclado, focar o campo depois
+                // reabriria a lista.
+                input_element.focus();
                 input_element.value = name;
                 hideRecentPanel();
-                input_element.focus();
             });
             use_button.title = `Usar "${name}" como nome da nova tarefa`;
 
@@ -316,27 +403,30 @@ function renderRecentPanel() {
     input_element.setAttribute("aria-expanded", String(has_items));
 }
 
-function deleteAllTasks() {
+async function deleteAllTasks() {
     if (tasks.length === 0) {
         return;
     }
+    const asked_ids = new Set(tasks.map((task) => task.id));
     const message = tasks.length === 1
         ? "Excluir a única tarefa da lista? Não é possível desfazer."
         : `Excluir todas as ${tasks.length} tarefas? Não é possível desfazer.`;
-    if (!window.confirm(message)) {
+    if (!(await askConfirm(message))) {
         return;
     }
-    if (!saveTasks([])) {
+    // Uma tarefa que chegou durante a pergunta não estava na conta dela: fica.
+    const other_tasks = tasks.filter((task) => !asked_ids.has(task.id));
+    if (!saveTasks(other_tasks)) {
         return;
     }
-    tasks.splice(0);
+    tasks.splice(0, tasks.length, ...other_tasks);
     renderAllTasks();
 }
 
 function addTask() {
     const task_text = input_element.value.trim();
     if (task_text === "") {
-        alert("Informe um nome para a tarefa.");
+        showAlert("Informe um nome para a tarefa.");
         input_element.focus();
         return;
     }
@@ -344,6 +434,7 @@ function addTask() {
     hideRecentPanel();
 
     const task_data = {
+        id: tasksDoc.createId(),
         text: task_text,
         description: "",
         completed: false,
@@ -401,6 +492,9 @@ function renderTask(task_data) {
 
     const task_description = document.createElement("textarea");
     task_description.className = "task-description";
+    // Em todos os campos: ao voltar a esta página pelo histórico, ou reabrir a
+    // guia, o navegador poria neles o que havia antes, e não o que está gravado.
+    task_description.autocomplete = "off";
     task_description.rows = 2;
     task_description.maxLength = 240;
     task_description.placeholder = "Descrição breve (opcional)";
@@ -426,20 +520,17 @@ function renderTask(task_data) {
         }
     });
 
-    const delete_button = createButton("Excluir", "delete-button", () => {
-        if (!window.confirm(`Excluir a tarefa "${task_text}"?`)) {
+    const delete_button = createButton("Excluir", "delete-button", async () => {
+        if (!(await askConfirm(`Excluir a tarefa "${task_text}"?`))) {
             return;
         }
-        window.clearInterval(timer_interval);
-        listitem.remove();
-        task_elements.delete(task_data);
-        task_cleanups.delete(task_data);
-        tasks_with_pending_changes.delete(task_data);
-        tasks_with_unapplied_durations.delete(task_data);
-        const task_index = tasks.indexOf(task_data);
-        if (task_index !== -1) {
-            tasks.splice(task_index, 1);
+        // Procura pelo id: se a tarefa mudou durante a pergunta, o cartão é outro.
+        const task_index = tasks.findIndex((task) => task.id === task_data.id);
+        if (task_index === -1) {
+            return;
         }
+        removeTaskCard(tasks[task_index]);
+        tasks.splice(task_index, 1);
         updateSummary();
         saveTasks();
     });
@@ -453,6 +544,7 @@ function renderTask(task_data) {
 
     const duration_input = document.createElement("input");
     duration_input.type = "number";
+    duration_input.autocomplete = "off";
     duration_input.min = "1";
     duration_input.max = "1440";
     duration_input.step = "1";
@@ -480,6 +572,9 @@ function renderTask(task_data) {
     const runTimer = () => {
         start_pause_button.textContent = "Pausar";
         timer_interval = window.setInterval(() => {
+            if (catching_up) {
+                return;
+            }
             task_data.remainingSeconds = Math.max(
                 0,
                 Math.ceil((task_data.timerEndsAt - Date.now()) / 1000)
@@ -519,7 +614,7 @@ function renderTask(task_data) {
             return;
         }
         if (duration_is_dirty) {
-            alert("Pressione Enter no campo de minutos para aplicar o novo tempo.");
+            showAlert("Pressione Enter no campo de minutos para aplicar o novo tempo.");
             duration_input.focus();
             return;
         }
@@ -677,6 +772,7 @@ function renderTask(task_data) {
             tasks_with_pending_changes.add(task_data);
         } else {
             tasks_with_pending_changes.delete(task_data);
+            draft_origins.delete(task_data);
         }
     }
 
@@ -688,6 +784,14 @@ function renderTask(task_data) {
             status: status_select.value,
             completed: status_select.value === "completed"
         };
+        // Um campo mudado aqui mudou também em outro lugar desde que a pessoa
+        // começou a editar: a versão de lá vira uma cópia "(conflito)".
+        const origin = draft_origins.get(task_data) || task_data;
+        const has_conflict = Object.keys(updates).some((field) =>
+            updates[field] !== task_data[field] && origin[field] !== task_data[field]
+        );
+        const conflict_copies = has_conflict ? [tasksMerge.createConflictCopy(task_data)] : [];
+
         const should_pause_timer = updates.completed && timer_interval !== null;
         if (should_pause_timer) {
             updates.remainingSeconds = Math.max(
@@ -700,12 +804,14 @@ function renderTask(task_data) {
         const tasks_to_save = tasks.map((task) =>
             task === task_data ? { ...task, ...updates } : task
         );
-        if (!saveTasks(tasks_to_save)) {
+        if (!saveTasks([...tasks_to_save, ...conflict_copies])) {
             refreshPendingState();
             return;
         }
 
         Object.assign(task_data, updates);
+        tasks.push(...conflict_copies);
+        conflict_copies.forEach(renderTask);
         if (should_pause_timer) {
             window.clearInterval(timer_interval);
             timer_interval = null;
@@ -746,6 +852,13 @@ function renderTask(task_data) {
     refreshPendingState();
     task_elements.set(task_data, listitem);
     task_cleanups.set(task_data, () => window.clearInterval(timer_interval));
+    task_controls.set(task_data, {
+        description: task_description,
+        priority: priority_control.select,
+        urgency: urgency_control.select,
+        status: status_select,
+        durationMinutes: duration_input
+    });
     input_tasklist.appendChild(listitem);
 
     if (task_data.timerEndsAt !== null) {
@@ -766,19 +879,190 @@ function renderTask(task_data) {
     }
 }
 
+function removeTaskCard(task) {
+    task_cleanups.get(task)();
+    task_elements.get(task).remove();
+    task_cleanups.delete(task);
+    task_elements.delete(task);
+    task_controls.delete(task);
+    tasks_with_pending_changes.delete(task);
+    tasks_with_unapplied_durations.delete(task);
+    draft_origins.delete(task);
+}
+
 // Desmonta a lista atual (parando os timers) e monta de novo a partir de `tasks`.
 function renderAllTasks() {
-    task_cleanups.forEach((stopTimer) => stopTimer());
-    task_elements.forEach((task_element) => task_element.remove());
-    task_cleanups.clear();
-    task_elements.clear();
-    tasks_with_pending_changes.clear();
-    tasks_with_unapplied_durations.clear();
+    [...task_elements.keys()].forEach(removeTaskCard);
     sortTasks();
     tasks.forEach(renderTask);
 }
 
+// O que está digitado ou escolhido no cartão e ainda não foi salvo, com o valor
+// que estava salvo quando a pessoa começou a mudar cada campo.
+function readDraft(task) {
+    const origin = draft_origins.get(task) || task;
+    return Object.entries(task_controls.get(task))
+        .filter(([field, control]) => control.value !== String(task[field]))
+        .map(([field, control]) => ({ field: field, value: control.value, origin: origin[field] }));
+}
+
+function restoreDraft(task, draft) {
+    const controls = task_controls.get(task);
+    // O que mudou em outro lugar para o mesmo valor não está mais pendente.
+    const pending = draft.filter(({ field, value }) => value !== String(task[field]));
+    pending.forEach(({ field, value }) => {
+        const control = controls[field];
+        control.value = value;
+        control.dispatchEvent(new Event(control.tagName === "SELECT" ? "change" : "input"));
+    });
+    // Ao salvar, é por aqui que se vê se o campo mudou em outro lugar.
+    draft_origins.set(task, {
+        ...task,
+        ...Object.fromEntries(pending.map(({ field, origin }) => [field, origin]))
+    });
+}
+
+// As tarefas mudaram em outra aba ou em outro aparelho: troca só os cartões que
+// mudaram e mantém o que estava sendo editado nesta aba.
+function reloadTasks() {
+    // O que não coube no navegador continua só nesta aba até conseguir gravar.
+    if (has_unsaved_task_changes && !saveTasks()) {
+        return;
+    }
+    const loaded_tasks = loadTasks();
+    if (!loaded_tasks) {
+        // Gravação estragada: vale a lista desta aba.
+        saveTasks();
+        return;
+    }
+    const old_tasks = new Map(tasks.map((task) => [task.id, task]));
+    const new_tasks = loaded_tasks.map((task) => {
+        const old_task = old_tasks.get(task.id);
+        if (old_task && tasksDoc.isSameTask(old_task, task)) {
+            return old_task;
+        }
+        if (old_task && old_task.timerEndsAt !== null && task.timerEndsAt === null && task.remainingSeconds === 0) {
+            // Corria aqui também, e o outro aparelho viu o fim primeiro.
+            timers_finished_while_away.push(task.text);
+        }
+        return task;
+    });
+    const unchanged_tasks = new Set(new_tasks);
+
+    const focusable = "button, input, select, textarea, [tabindex]";
+    const focused_element = document.activeElement;
+    let focus = null;
+    const drafts = new Map();
+    tasks.filter((task) => !unchanged_tasks.has(task)).forEach((task) => {
+        const card = task_elements.get(task);
+        if (card.contains(focused_element)) {
+            focus = {
+                id: task.id,
+                index: [...card.querySelectorAll(focusable)].indexOf(focused_element),
+                start: focused_element.selectionStart,
+                end: focused_element.selectionEnd
+            };
+        }
+        const draft = readDraft(task);
+        if (draft.length > 0) {
+            drafts.set(task.id, { text: task.text, draft: draft });
+        }
+        removeTaskCard(task);
+    });
+
+    tasks.splice(0, tasks.length, ...new_tasks);
+    tasks.filter((task) => !task_elements.has(task)).forEach((task) => {
+        renderTask(task);
+        if (drafts.has(task.id)) {
+            restoreDraft(task, drafts.get(task.id).draft);
+            drafts.delete(task.id);
+        }
+        if (focus && focus.id === task.id) {
+            const control = task_elements.get(task).querySelectorAll(focusable)[focus.index];
+            control.focus({ preventScroll: true });
+            if (Number.isInteger(focus.start)) {
+                control.setSelectionRange(focus.start, focus.end);
+            }
+        }
+    });
+    sortTasks({ preventScroll: true });
+
+    // Sobraram só os rascunhos de tarefas que não existem mais.
+    if (drafts.size > 0) {
+        const names = [...drafts.values()].map(({ text }) => `"${text}"`).join(", ");
+        window.setTimeout(() => {
+            showAlert(`Tarefas excluídas em outra aba ou em outro aparelho: ${names}. As alterações não salvas delas foram descartadas.`);
+        }, 0);
+    }
+}
+
+// Troca o texto dos lembretes sem tirar o cursor da linha em que se digitava.
+function showNotes(new_text) {
+    const old_text = quick_notes.value;
+    if (new_text === old_text) {
+        return;
+    }
+    const old_lines = old_text.split("\n");
+    const new_lines = new_text.split("\n");
+    const positions = tasksMerge.matchLines(old_lines, new_lines);
+    const movePosition = (position) => {
+        const before = old_text.slice(0, position).split("\n");
+        const old_index = before.length - 1;
+        const old_column = before[old_index].length;
+        // A linha do cursor; se ela mudou, a que ficou no lugar dela, contando
+        // a partir da linha anterior que continua no texto.
+        let kept_index = old_index;
+        while (kept_index >= 0 && positions[kept_index] === -1) {
+            kept_index -= 1;
+        }
+        const kept_position = kept_index === -1 ? -1 : positions[kept_index];
+        const new_index = Math.min(kept_position + old_index - kept_index, new_lines.length - 1);
+        const old_line = old_lines[old_index];
+        const new_line = new_lines[new_index];
+        let column = 0;
+        while (column < old_column && column < new_line.length && old_line[column] === new_line[column]) {
+            column += 1;
+        }
+        if (column < old_column) {
+            // Mudou antes do cursor: conta a partir do fim da linha.
+            column = Math.min(new_line.length, Math.max(column, old_column + new_line.length - old_line.length));
+        }
+        return new_lines.slice(0, new_index).reduce((total, line) => total + line.length + 1, column);
+    };
+    const { selectionStart, selectionEnd, scrollTop } = quick_notes;
+    quick_notes.value = new_text;
+    if (document.activeElement === quick_notes) {
+        quick_notes.setSelectionRange(movePosition(selectionStart), movePosition(selectionEnd));
+        quick_notes.scrollTop = scrollTop;
+    }
+}
+
+function reloadNotes() {
+    // Como nas tarefas: o que não coube é gravado junto com o que chegou.
+    if (has_unsaved_notes) {
+        saveNotes();
+        return;
+    }
+    known_notes = loadNotes();
+    showNotes(known_notes);
+}
+
+function reloadRecentNames() {
+    // Fechada pela pessoa, a lista continua fechada; com o foco nela, só muda na
+    // próxima vez que abrir.
+    const can_show = !recent_panel.hidden || recent_names.length === 0;
+    recent_names = loadRecentNames();
+    if (can_show && !recent_panel.contains(document.activeElement)) {
+        renderRecentPanel();
+    }
+}
+
 renderAllTasks();
+if (has_new_ids && window.localStorage.getItem(tasks_storage_key) === known_tasks_text) {
+    // Tarefas de antes das contas acabaram de ganhar um id: grava já, para as
+    // outras abas usarem o mesmo.
+    saveTasks();
+}
 // Avisa só depois da lista aparecer na tela, num único aviso.
 window.setTimeout(() => {
     notifyTimerFinished(timers_finished_while_away.splice(0));
@@ -790,6 +1074,19 @@ input_element.addEventListener("keydown", (event) => {
         addTask();
     } else if (event.key === "Escape") {
         hideRecentPanel();
+    } else if (event.key === "Tab") {
+        // Fecha antes de o navegador mover o foco: assim ele vai para "Criar"
+        // em vez de cair num botão da lista que some no mesmo instante.
+        hideRecentPanel();
+    } else if (event.key === "ArrowDown" && !event.shiftKey && !event.ctrlKey && !event.metaKey) {
+        // Seta para baixo entra na lista de recentes (com Shift ou Ctrl a seta
+        // segue o uso normal no texto, como selecionar até o fim).
+        renderRecentPanel();
+        const first_name = recent_list.querySelector(".recent-name");
+        if (!recent_panel.hidden && first_name) {
+            event.preventDefault();
+            first_name.focus();
+        }
     }
 });
 add_task_button.addEventListener("click", addTask);
@@ -799,53 +1096,149 @@ delete_all_button.addEventListener("click", deleteAllTasks);
 input_element.addEventListener("focus", renderRecentPanel);
 input_element.addEventListener("click", renderRecentPanel);
 input_element.addEventListener("input", renderRecentPanel);
-input_element.addEventListener("blur", hideRecentPanel);
+// A lista fecha quando o foco sai do campo e da própria lista; ir de um para
+// o outro (pelas setas) não fecha.
+input_element.addEventListener("blur", (event) => {
+    if (!recent_panel.contains(event.relatedTarget)) {
+        hideRecentPanel();
+    }
+});
+recent_panel.addEventListener("focusout", (event) => {
+    if (event.relatedTarget !== input_element && !recent_panel.contains(event.relatedTarget)) {
+        hideRecentPanel();
+    }
+});
+// Dentro da lista, as setas passam de um nome a outro (subir do primeiro
+// volta ao campo) e Esc fecha a lista e volta ao campo.
+recent_panel.addEventListener("keydown", (event) => {
+    if (event.key === "Escape") {
+        event.preventDefault();
+        input_element.focus();
+        hideRecentPanel();
+        return;
+    }
+    if (event.key !== "ArrowDown" && event.key !== "ArrowUp") {
+        return;
+    }
+    event.preventDefault();
+    const name_buttons = [...recent_list.querySelectorAll(".recent-name")];
+    const item = event.target.closest(".recent-item");
+    const index = item ? name_buttons.indexOf(item.querySelector(".recent-name")) : -1;
+    const next = index + (event.key === "ArrowDown" ? 1 : -1);
+    if (next < 0) {
+        input_element.focus();
+    } else if (next < name_buttons.length) {
+        name_buttons[next].focus();
+    }
+});
 // Clicar na lista não tira o foco do campo, para ela não fechar antes do clique.
 recent_panel.addEventListener("mousedown", (event) => {
     event.preventDefault();
 });
 
-// Avisa antes de sair da página se alguma tarefa tem alterações não salvas.
-window.addEventListener("beforeunload", (event) => {
-    if (
+function hasUnsavedEdits() {
+    return (
         tasks_with_pending_changes.size > 0 ||
         tasks_with_unapplied_durations.size > 0 ||
         has_unsaved_task_changes ||
         has_unsaved_notes
-    ) {
+    );
+}
+
+// Avisa antes de sair da página se alguma tarefa tem alterações não salvas.
+window.addEventListener("beforeunload", (event) => {
+    if (hasUnsavedEdits()) {
         event.preventDefault();
         event.returnValue = "";
+        waitForOtherTabs();
     }
 });
 
 // Mantém várias abas em sincronia: quando outra aba grava, esta recarrega
 // os dados em vez de sobrescrevê-los no próximo salvamento.
-window.addEventListener("storage", (event) => {
+window.addEventListener("storage", async (event) => {
     if (event.storageArea !== window.localStorage) {
         return;
     }
-    if (event.key === quick_notes_storage_key || event.key === null) {
-        quick_notes.value = window.localStorage.getItem(quick_notes_storage_key) || "";
+    if (catching_up) {
+        await catchUp();
     }
-    if (event.key === recent_storage_key || event.key === null) {
-        recent_names = loadRecentNames();
-        renderRecentPanel();
-    }
-    if (event.key !== tasks_storage_key && event.key !== null) {
+    // Uma aba que ficou parada recebe os avisos em fila: basta o da última
+    // gravação, que já traz tudo.
+    if (event.key !== null && event.newValue !== window.localStorage.getItem(event.key)) {
         return;
     }
-
-    const had_pending_changes =
-        tasks_with_pending_changes.size > 0 ||
-        tasks_with_unapplied_durations.size > 0 ||
-        has_unsaved_task_changes;
-    tasks.splice(0, tasks.length, ...loadTasks());
-    renderAllTasks();
-    has_unsaved_task_changes = false;
-    updateStorageWarning();
-    // O aviso de timer já é dado pela aba que gravou.
-    timers_finished_while_away.length = 0;
-    if (had_pending_changes) {
-        alert("A lista de tarefas foi alterada em outra aba. As alterações não salvas desta aba foram descartadas.");
+    if (event.key === quick_notes_storage_key || event.key === null) {
+        reloadNotes();
+    }
+    if (event.key === recent_storage_key || event.key === null) {
+        reloadRecentNames();
+    }
+    if (event.key === tasks_storage_key || event.key === null) {
+        reloadTasks();
+        // O aviso de timer já é dado pela aba que gravou.
+        timers_finished_while_away.length = 0;
     }
 });
+
+// Usado pela sincronização (sync.js) e pelas configurações (settings.js).
+window.tasksApp = {
+    hasUnsavedEdits,
+    askConfirm,
+    catchUp,
+    // Saindo da conta: o usuário já confirmou que quer descartar.
+    discardEdits() {
+        tasks_with_pending_changes.clear();
+        tasks_with_unapplied_durations.clear();
+        has_unsaved_task_changes = false;
+        has_unsaved_notes = false;
+    },
+    // Tenta de novo o que não pôde ser gravado no navegador.
+    saveAgain() {
+        if (has_unsaved_task_changes) {
+            saveTasks();
+        }
+        if (has_unsaved_notes) {
+            saveNotes();
+        }
+        return !has_unsaved_task_changes && !has_unsaved_notes;
+    },
+    // Mostra na tela o que a sincronização acabou de gravar no navegador.
+    reload() {
+        reloadNotes();
+        reloadRecentNames();
+        reloadTasks();
+        window.setTimeout(() => notifyTimerFinished(timers_finished_while_away.splice(0)), 0);
+    },
+    // Documento para exportar; um timer rodando vai pausado no tempo atual.
+    exportDoc() {
+        return tasksDoc.createDoc({
+            tasks: tasks.map((task) => ({ ...task, timerEndsAt: null })),
+            notes: quick_notes.value,
+            recent: recent_names
+        });
+    },
+    // Acrescenta um documento importado ao que já existe, sem substituir nada.
+    // Devolve quantas tarefas entraram.
+    importDoc(doc) {
+        const known_ids = new Set(tasks.map((task) => task.id));
+        const new_tasks = doc.tasks
+            .filter((task) => !known_ids.has(task.id))
+            .map((task) => tasksDoc.readTask(task));
+        // Grava tudo antes de mostrar: desenhar milhares de cartões leva segundos,
+        // e outra aba pode gravar nesse meio-tempo.
+        tasks.push(...new_tasks);
+        saveTasks();
+        if (doc.notes.trim() !== "" && !quick_notes.value.includes(doc.notes)) {
+            quick_notes.value = quick_notes.value.trim() === ""
+                ? doc.notes
+                : `${quick_notes.value}\n\n${doc.notes}`;
+            saveNotes();
+        }
+        recent_names = [...new Set([...recent_names, ...doc.recent])].slice(0, tasksDoc.recentLimit);
+        saveRecentNames();
+        new_tasks.forEach(renderTask);
+        sortTasks();
+        return new_tasks.length;
+    }
+};

@@ -1,0 +1,5 @@
+# Banco de dados do servidor e cópias de segurança
+*.db
+*.db-journal
+*.db-shm
+*.db-wal

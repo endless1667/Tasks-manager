@@ -1,0 +1,14 @@
+{
+  "name": "tasks-manager",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Gerenciador de tarefas com contas e sincronização entre aparelhos",
+  "scripts": {
+    "start": "node server/server.js",
+    "admin": "node server/admin.js",
+    "test": "node --test \"test/*.test.js\""
+  },
+  "engines": {
+    "node": ">=22.13"
+  }
+}
