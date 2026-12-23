@@ -3,10 +3,23 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <!-- O servidor põe aqui o id da conta; vazio, o app funciona sem conta. -->
+    <meta name="tasks-account" content="">
     <link rel="stylesheet" href="style.css">
+    <link rel="stylesheet" href="ui.css">
+    <script src="appearance.js"></script>
     <title>Tasks</title>
 </head>
 <body>
+    <header class="app-bar">
+        <span id="sync-status" class="sync-status" hidden></span>
+        <span id="sync-problem" class="sync-status sync-problem" role="status"></span>
+        <a id="sync-login" class="sync-login" href="login.html" hidden>Entrar de novo</a>
+        <button id="settings-button" type="button" class="settings-button" aria-haspopup="dialog">
+            <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M1 4.5h7m4 0h3M1 11.5h3m4 0h7" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><circle cx="10" cy="4.5" r="2" fill="none" stroke="currentColor" stroke-width="1.6"/><circle cx="6" cy="11.5" r="2" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>
+            <span>Configurações</span>
+        </button>
+    </header>
     <p id="storage-warning" class="storage-warning" role="alert" hidden>
         Não foi possível salvar as alterações. Elas continuam disponíveis nesta aba; verifique o armazenamento e tente novamente.
     </p>
@@ -15,7 +28,7 @@
             <div class="panel-header">
                 <h2 id="notes-title">Lembretes rápidos</h2>
             </div>
-            <textarea id="quicknotes" placeholder="Anote algo para lembrar..." aria-label="Bloco de notas para lembretes"></textarea>
+            <textarea id="quicknotes" autocomplete="off" placeholder="Anote algo para lembrar..." aria-label="Bloco de notas para lembretes"></textarea>
         </aside>
         <div class="column-resizer" data-panel="notes" role="separator" aria-orientation="vertical" aria-controls="notes-panel" aria-label="Largura dos lembretes" title="Arraste para mudar a largura (duplo clique restaura)" tabindex="0"></div>
         <main class="main-content">
@@ -27,7 +40,7 @@
                         <div id="recent-panel" class="recent-panel" hidden>
                             <p class="recent-title">Criadas recentemente</p>
                             <div id="recent-list" class="recent-list"></div>
-                        </div>
+                        </div>  
                     </div>
                     <button id="add-task-button" type="button" class="add-task-button">Criar</button>
                 </div>
@@ -52,7 +65,120 @@
             <p id="summary-total" class="summary-total" aria-live="polite">Nenhuma tarefa</p>
         </aside>
     </div>
+    <dialog id="settings-dialog" class="settings-dialog" aria-labelledby="settings-title">
+        <div class="settings-header">
+            <h2 id="settings-title">Configurações</h2>
+            <button id="settings-close" type="button" class="close-button" aria-label="Fechar configurações">×</button>
+        </div>
+
+        <section class="settings-section" aria-labelledby="appearance-title">
+            <h3 id="appearance-title">Aparência</h3>
+            <fieldset class="theme-options">
+                <legend>Tema</legend>
+                <label class="theme-option">
+                    <span class="theme-preview" data-theme="escuro" aria-hidden="true"></span>
+                    <span><input type="radio" name="theme" value="escuro"> Escuro</span>
+                </label>
+                <label class="theme-option">
+                    <span class="theme-preview" data-theme="claro" aria-hidden="true"></span>
+                    <span><input type="radio" name="theme" value="claro"> Claro</span>
+                </label>
+                <label class="theme-option">
+                    <span class="theme-preview" data-theme="cinza" aria-hidden="true"></span>
+                    <span><input type="radio" name="theme" value="cinza"> Cinza</span>
+                </label>
+            </fieldset>
+            <div class="scale-control" role="group" aria-labelledby="scale-title">
+                <div class="scale-header">
+                    <span id="scale-title">Tamanho da interface</span>
+                    <span id="scale-value" role="status">100%</span>
+                </div>
+                <div class="scale-row">
+                    <button id="scale-down" type="button" class="step-button" aria-label="Diminuir">−</button>
+                    <input id="scale-range" type="range" aria-label="Tamanho da interface">
+                    <button id="scale-up" type="button" class="step-button" aria-label="Aumentar">+</button>
+                </div>
+                <div class="settings-actions">
+                    <button id="scale-fit" type="button">Ajustar à largura da tela</button>
+                    <button id="scale-reset" type="button">Voltar a 100%</button>
+                </div>
+                <p id="scale-hint" class="settings-hint">Aumenta ou diminui tudo de uma vez. Vale para este aparelho e esta tela.</p>
+            </div>
+        </section>
+
+        <section class="settings-section" aria-labelledby="account-title">
+            <h3 id="account-title">Conta</h3>
+            <p id="account-local" class="settings-hint">Você está usando o app sem conta: as tarefas ficam só neste navegador. Para entrar com e-mail e senha e usar as mesmas tarefas em outros aparelhos, inicie o servidor (veja o README) e abra o endereço que ele mostrar.</p>
+            <div id="account-server" hidden>
+                <div class="account-summary">
+                    <p><strong id="account-name"></strong><br><span id="account-email"></span></p>
+                    <button id="logout-button" type="button">Sair</button>
+                </div>
+                <p id="account-message" class="form-message" role="status"></p>
+                <details name="account-form">
+                    <summary>Mudar nome</summary>
+                    <form method="post" data-endpoint="api/account/name" data-done="Nome alterado.">
+                        <label>Nome <input name="name" type="text" autocomplete="name" maxlength="60" required></label>
+                        <button>Mudar nome</button>
+                        <p class="form-message" role="status"></p>
+                    </form>
+                </details>
+                <details name="account-form">
+                    <summary>Mudar e-mail</summary>
+                    <form method="post" data-endpoint="api/account/email" data-done="E-mail alterado. Use o novo para entrar.">
+                        <label>Novo e-mail <input name="email" type="email" autocomplete="email" maxlength="254" required></label>
+                        <label>Senha atual <input name="password" type="password" autocomplete="current-password" required></label>
+                        <button>Mudar e-mail</button>
+                        <p class="form-message" role="status"></p>
+                    </form>
+                </details>
+                <details name="account-form">
+                    <summary>Mudar senha</summary>
+                    <form method="post" data-endpoint="api/account/password" data-done="Senha alterada. Os outros aparelhos precisarão entrar de novo.">
+                        <label>Senha atual <input name="password" type="password" autocomplete="current-password" required></label>
+                        <label>Nova senha (8 caracteres ou mais) <input name="newPassword" type="password" autocomplete="new-password" minlength="8" maxlength="200" required></label>
+                        <label class="check-label"><input type="checkbox" data-show-password> Mostrar senhas</label>
+                        <button>Mudar senha</button>
+                        <p class="form-message" role="status"></p>
+                    </form>
+                </details>
+                <details name="account-form">
+                    <summary>Sair dos outros aparelhos</summary>
+                    <form method="post" data-endpoint="api/account/end-other-sessions" data-done="Pronto: só este aparelho continua conectado.">
+                        <p class="settings-hint">Os outros navegadores e aparelhos em que você entrou vão pedir a senha de novo.</p>
+                        <button>Sair dos outros aparelhos</button>
+                        <p class="form-message" role="status"></p>
+                    </form>
+                </details>
+                <details name="account-form">
+                    <summary>Excluir conta</summary>
+                    <form id="delete-account-form" method="post" data-endpoint="api/account/delete" data-confirm="Excluir a conta e tudo o que está guardado nela? Não é possível desfazer.">
+                        <p class="settings-hint">Apaga a conta e todas as tarefas, lembretes e histórico dela no servidor. Não é possível desfazer. Se quiser guardar uma cópia, use antes o botão Exportar.</p>
+                        <label>Senha atual <input name="password" type="password" autocomplete="current-password" required></label>
+                        <button class="danger-button">Excluir conta</button>
+                        <p class="form-message" role="status"></p>
+                    </form>
+                </details>
+            </div>
+        </section>
+
+        <section class="settings-section" aria-labelledby="data-title">
+            <h3 id="data-title">Dados</h3>
+            <p class="settings-hint">Exportar baixa um arquivo com as tarefas, os lembretes e o histórico. Importar acrescenta os dados de um arquivo aos que já estão aqui.</p>
+            <div class="settings-actions">
+                <button id="export-button" type="button">Exportar</button>
+                <button id="import-button" type="button">Importar</button>
+                <input id="import-file" type="file" accept=".json,application/json" aria-label="Arquivo para importar" hidden>
+            </div>
+            <p id="data-message" class="form-message" role="status"></p>
+        </section>
+    </dialog>
+    <script src="tasks-doc.js"></script>
+    <script src="tasks-merge.js"></script>
+    <script src="api.js"></script>
+    <script src="sync.js"></script>
     <script src="conf.js"></script>
     <script src="layout.js"></script>
+    <script src="settings.js"></script>
 </body>
 </html>

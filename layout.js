@@ -12,7 +12,12 @@ const width_step = 40;
 const keyboard_width_step = 20;
 // Espaço mínimo que sempre sobra para a coluna de tarefas.
 const min_main_width = 420;
-const three_columns_query = window.matchMedia("(min-width: 1024px)");
+
+// Três colunas ou uma: quem decide é o appearance.js, porque a quebra
+// acompanha o tamanho da interface.
+function isThreeColumns() {
+    return document.documentElement.dataset.cols !== "1";
+}
 
 function loadPanelWidths() {
     const widths = { notes: default_panel_width, summary: default_panel_width };
@@ -116,7 +121,7 @@ for (const resizer of column_resizers) {
     const direction = panel === "notes" ? 1 : -1;
 
     resizer.addEventListener("pointerdown", (event) => {
-        if (event.button !== 0 || !three_columns_query.matches) {
+        if (event.button !== 0 || !isThreeColumns()) {
             return;
         }
         // O preventDefault evita selecionar texto ao arrastar, mas também impede
@@ -126,12 +131,15 @@ for (const resizer of column_resizers) {
         resizer.focus({ preventScroll: true });
         const start_x = event.clientX;
         const start_width = visibleWidths()[panel];
+        // O mouse anda em pixels da tela; as larguras contam sem o tamanho da
+        // interface (zoom).
+        const zoom = resizer.currentCSSZoom || Number(getComputedStyle(document.documentElement).zoom) || 1;
         resizer.setPointerCapture(event.pointerId);
         resizer.classList.add("is-dragging");
         document.body.classList.add("is-resizing");
 
         function onMove(move_event) {
-            setPanelWidth(panel, start_width + (move_event.clientX - start_x) * direction);
+            setPanelWidth(panel, start_width + ((move_event.clientX - start_x) / zoom) * direction);
         }
         function onEnd() {
             resizer.removeEventListener("pointermove", onMove);
@@ -174,6 +182,8 @@ for (const resizer of column_resizers) {
 }
 
 window.addEventListener("resize", applyPanelWidths);
+// O tamanho da interface mudou: o espaço para as colunas também.
+window.addEventListener("tasks:appearance-change", applyPanelWidths);
 
 // Outra aba mudou as larguras: aplica aqui também.
 window.addEventListener("storage", (event) => {

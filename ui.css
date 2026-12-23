@@ -1,0 +1,487 @@
+/* Barra do alto, janela de configurações e página de entrada. As cores vêm
+   das variáveis de tema do style.css. */
+.app-bar [hidden],
+.settings-dialog [hidden],
+.auth-page [hidden],
+[data-registration="open"] .when-closed,
+[data-registration="closed"] .when-open {
+    display: none;
+}
+
+/* A barra usa o espaço que a página já tinha em cima; nada muda de lugar. */
+.app-bar {
+    position: absolute;
+    top: 3px;
+    right: 32px;
+    left: 32px;
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 12px;
+    height: 27px;
+    font-size: 0.8125rem;
+}
+
+/* No papel ela não serve para nada. */
+@media print {
+    .app-bar {
+        display: none;
+    }
+}
+
+.sync-status {
+    overflow: hidden;
+    color: var(--text-muted);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.sync-problem {
+    color: var(--pending-text);
+}
+
+.sync-login {
+    flex: 0 0 auto;
+    color: var(--accent);
+    font-weight: 600;
+}
+
+.settings-button {
+    display: inline-flex;
+    flex: 0 0 auto;
+    align-items: center;
+    gap: 7px;
+    padding: 4px 12px;
+}
+
+/* Um problema na sincronização continua à vista com a página rolada. As margens
+   deixam a barra no mesmo lugar e não empurram o que vem depois. */
+.app-bar:has(.sync-problem:not(:empty)) {
+    position: sticky;
+    z-index: 1;
+    top: 0;
+    right: auto;
+    left: auto;
+    margin: -37px 0 10px;
+    /* A cor da página no Escuro é um pouco transparente, sobre o branco. */
+    background: linear-gradient(var(--page-bg), var(--page-bg)) #ffffff;
+}
+
+html[data-cols="1"] .app-bar {
+    right: 24px;
+    left: 24px;
+}
+
+/* Tela estreita: o aviso de armazenamento fica abaixo da barra, para não cobrir
+   o botão. */
+html[data-cols="1"] .storage-warning {
+    top: 36px;
+}
+
+/* E um problema na sincronização ganha linhas próprias, sem cortar o texto. Com
+   a página rolada só elas ficam à vista, não o botão. */
+html[data-cols="1"] .app-bar:has(.sync-problem:not(:empty)) {
+    --button-height: 27px;
+    top: calc(-1 * var(--button-height) - 6px);
+    flex-wrap: wrap;
+    row-gap: 6px;
+    height: auto;
+    margin: -28px 0 10px;
+    padding-bottom: 6px;
+}
+
+html[data-cols="1"] .settings-button {
+    height: var(--button-height);
+}
+
+html[data-cols="1"] .sync-problem:not(:empty) {
+    flex: 1 1 100%;
+    order: 1;
+    white-space: normal;
+}
+
+html[data-cols="1"] .sync-login {
+    order: 1;
+    margin-right: auto;
+}
+
+/* Com a barra presa no alto, os painéis e o controle em foco param abaixo dela. */
+html:has(.sync-problem:not(:empty)) {
+    scroll-padding-top: 36px;
+}
+
+html[data-cols="1"]:has(.sync-problem:not(:empty)) {
+    scroll-padding-top: 92px;
+}
+
+html[data-cols="3"]:has(.sync-problem:not(:empty)) .side-panel {
+    top: 36px;
+    max-height: calc(100vh / var(--ui-scale) - 60px);
+}
+
+/* Com os dois avisos ao mesmo tempo, o de armazenamento vai para o pé da tela, e
+   a página ganha espaço embaixo para o fim da lista não ficar atrás dele. */
+.app-bar:has(.sync-problem:not(:empty)) + .storage-warning {
+    top: auto;
+    bottom: 12px;
+}
+
+html:has(.sync-problem:not(:empty)):has(.storage-warning:not([hidden])) {
+    padding-bottom: 140px;
+    scroll-padding-bottom: 140px;
+}
+
+/* No celular a barra ganha um espaço próprio, para o botão ficar bom de tocar. */
+html[data-compact] body {
+    padding-top: 56px;
+}
+
+html[data-compact] .app-bar {
+    top: 8px;
+    right: 14px;
+    left: 14px;
+    height: 40px;
+}
+
+html[data-compact] .app-bar:has(.sync-problem:not(:empty)) {
+    --button-height: 40px;
+    margin: -48px 0 8px;
+}
+
+html[data-compact] .settings-button {
+    height: 40px;
+}
+
+html[data-compact] .storage-warning {
+    top: 56px;
+}
+
+/* Janela de configurações. Ela abre no tamanho em uso e não o acompanha enquanto
+   está aberta (--dialog-scale, do settings.js), para os botões de tamanho não
+   fugirem do mouse. */
+.settings-dialog {
+    --dialog-scale: var(--ui-scale);
+    zoom: calc(var(--dialog-scale) / var(--ui-scale));
+    width: min(560px, calc(100vw / var(--dialog-scale) - 24px));
+    max-width: none;
+    /* 100% é a altura à vista; 100vh contaria a barra de endereço do celular. */
+    max-height: calc(100% - 24px);
+    padding: 0 24px 24px;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    /* Altura do cabeçalho fixo e do nome de um campo: o controle em foco não fica
+       atrás do cabeçalho, nem o nome dele. */
+    scroll-padding-top: 100px;
+    border: 1px solid var(--accent-border);
+    border-radius: 16px;
+    background: var(--popup-bg);
+    box-shadow: 0 10px 40px var(--popup-shadow);
+    color: var(--text);
+}
+
+/* O Escuro não muda os controles do navegador na página (ela fica como sempre
+   foi); na janela, sem isto a barra de rolagem ficaria branca. */
+html[data-theme="escuro"] .settings-dialog {
+    color-scheme: dark;
+}
+
+.settings-dialog::backdrop {
+    background: var(--backdrop);
+}
+
+.settings-header {
+    position: sticky;
+    z-index: 1;
+    top: 0;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin: 0 -24px;
+    padding: 16px 16px 12px 24px;
+    background: var(--popup-bg);
+}
+
+.settings-header h2 {
+    margin: 0;
+    color: var(--heading);
+    font-size: 1.25rem;
+}
+
+.close-button {
+    width: 36px;
+    height: 36px;
+    padding: 0;
+    background: transparent;
+    color: var(--text);
+    font-size: 1.4rem;
+    line-height: 1;
+}
+
+.close-button:hover {
+    background: var(--popup-hover);
+}
+
+.close-button:disabled {
+    background: transparent;
+    opacity: 0.4;
+    cursor: default;
+}
+
+.settings-section {
+    padding: 16px 0;
+    border-top: 1px solid var(--accent-border);
+}
+
+.settings-section h3 {
+    margin: 0 0 12px;
+    color: var(--heading);
+    font-size: 1rem;
+}
+
+.settings-hint {
+    margin: 0 0 12px;
+    color: var(--text-subtle);
+    font-size: 0.875rem;
+    line-height: 1.45;
+}
+
+.settings-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.settings-dialog button:not(.close-button, .step-button) {
+    padding: 8px 14px;
+    font-size: 0.875rem;
+}
+
+.settings-dialog button[aria-disabled="true"] {
+    opacity: 0.45;
+    cursor: default;
+}
+
+.settings-dialog .danger-button {
+    border: 1px solid var(--danger-line);
+    background: transparent;
+    color: var(--danger-line-text);
+}
+
+.settings-dialog .danger-button:hover {
+    background: var(--danger-hover-bg);
+    color: var(--danger-hover-text);
+}
+
+.settings-dialog :is(input, summary):focus-visible,
+.auth-page input[type="checkbox"]:focus-visible {
+    outline: 3px solid var(--focus-outline);
+    outline-offset: 2px;
+}
+
+/* Tema: cada miniatura usa as cores do próprio tema (data-theme nela). */
+.theme-options {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 10px;
+    margin: 0 0 18px;
+    padding: 0;
+    border: 0;
+}
+
+.theme-options legend {
+    margin-bottom: 8px;
+    padding: 0;
+}
+
+.theme-option {
+    display: grid;
+    gap: 8px;
+    padding: 8px;
+    border: 2px solid var(--accent-border);
+    border-radius: 12px;
+    cursor: pointer;
+}
+
+.theme-option:has(input:checked) {
+    border-color: var(--accent);
+}
+
+.theme-preview {
+    display: block;
+    height: 56px;
+    border: 1px solid var(--accent-border);
+    border-radius: 7px;
+    background:
+        linear-gradient(90deg, var(--title-bg-start), var(--title-bg-end)) 50% 8px / 76% 12px no-repeat,
+        linear-gradient(var(--card-bg), var(--card-bg)) 50% 32px / 60% 12px no-repeat,
+        linear-gradient(var(--container-bg), var(--container-bg)) 50% 26px / 76% 24px no-repeat,
+        var(--page-bg);
+    /* No alto contraste do sistema, a miniatura mantém as cores do tema. */
+    forced-color-adjust: none;
+}
+
+.settings-dialog input:is([type="radio"], [type="checkbox"], [type="range"]),
+.auth-page input[type="checkbox"] {
+    width: auto;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    background: none;
+    box-shadow: none;
+    accent-color: var(--accent);
+}
+
+.scale-header,
+.scale-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+}
+
+#scale-value {
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+}
+
+.scale-row {
+    margin: 10px 0 12px;
+}
+
+.settings-dialog .scale-row input {
+    flex: 1 1 auto;
+    height: 24px;
+}
+
+.step-button {
+    width: 40px;
+    height: 36px;
+    padding: 0;
+    font-size: 1.25rem;
+    line-height: 1;
+}
+
+.scale-control .settings-hint {
+    margin: 12px 0 0;
+}
+
+/* Conta */
+.account-summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 8px;
+}
+
+.account-summary p {
+    min-width: 0;
+    margin: 0;
+    overflow-wrap: anywhere;
+    line-height: 1.45;
+}
+
+.settings-dialog details {
+    border-top: 1px solid var(--accent-border);
+}
+
+.settings-dialog summary {
+    padding: 11px 4px;
+    border-radius: 6px;
+    cursor: pointer;
+}
+
+.settings-dialog form,
+.auth-card form {
+    display: grid;
+    justify-items: start;
+    gap: 12px;
+    padding: 4px 4px 16px;
+}
+
+.settings-dialog form > label,
+.auth-card form > label {
+    display: grid;
+    gap: 6px;
+    width: 100%;
+    font-size: 0.875rem;
+}
+
+.settings-dialog form .settings-hint {
+    margin: 0;
+}
+
+.settings-dialog form input:not([type="checkbox"]) {
+    padding: 10px 12px;
+}
+
+/* Com letra menor que 16px, o iPhone amplia a página ao tocar no campo. */
+.settings-dialog form input:not([type="checkbox"]),
+.auth-card form input:not([type="checkbox"]) {
+    font-size: 1rem;
+}
+
+.settings-dialog form > .check-label,
+.auth-card form > .check-label {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.form-message {
+    margin: 0;
+    color: var(--ok-text);
+    font-size: 0.875rem;
+    line-height: 1.45;
+}
+
+.form-message.is-error {
+    color: var(--danger-line-text);
+}
+
+.form-message:empty {
+    display: none;
+}
+
+.settings-actions + .form-message {
+    margin-top: 12px;
+}
+
+/* Página de entrada */
+.auth-page {
+    width: min(100%, 440px);
+    margin: 0 auto;
+}
+
+.auth-card {
+    padding: 24px;
+    border: 2px solid var(--accent-border);
+    border-radius: 16px;
+    background: var(--popup-bg);
+    box-shadow: 0 8px 32px var(--panel-glow);
+}
+
+.auth-card h2 {
+    margin: 0 0 16px;
+    color: var(--heading);
+    font-size: 1.25rem;
+}
+
+.auth-card form {
+    padding: 0;
+}
+
+.auth-card form > button {
+    width: 100%;
+}
+
+.auth-card .settings-hint {
+    margin: 16px 0 0;
+}
+
+.auth-card .link-button {
+    padding: 0;
+    background: none;
+    color: var(--accent);
+    text-decoration: underline;
+}

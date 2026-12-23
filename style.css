@@ -1,13 +1,219 @@
+/* Temas: cada cor vem de uma variável. O appearance.js põe data-theme no
+   <html> antes da primeira pintura. "escuro" é o visual original (e o padrão). */
+:root,
+[data-theme="escuro"] {
+    --page-bg: #000b1df5;
+    --text: #f1f1f1;
+    --heading: #ffffff;
+    --text-muted: #dcdcdc;
+    --text-subtle: #c4c4c4;
+    --text-done: #94a3b8;
+    --warning-border: #fbbf24;
+    --warning-bg: #422006;
+    --warning-text: #fef3c7;
+    --accent-border: #8003a79d;
+    --panel-bg: #34384be8;
+    --panel-glow: #a200ff45;
+    --resizer: #ffffff1a;
+    --resizer-active: #b505c5;
+    --resizer-focus: #ffffffb0;
+    --progress-track: #3b3b3b;
+    --progress-start: #1d0491;
+    --progress-end: #b505c5;
+    --title-text: #f8f8f8e8;
+    --title-bg-start: #150947;
+    --title-bg-end: #1e0397;
+    --container-bg: #4e4e4ec5;
+    --container-glow: #a200ff7e;
+    --popup-bg: #2a2d3d;
+    --popup-shadow: #00000080;
+    --popup-hover: #3b3f55;
+    --danger-line: #fca5a5;
+    --danger-line-text: #fecaca;
+    --danger-hover-bg: #7f1d1d;
+    --danger-hover-text: #ffffff;
+    --field-border: #ffffffc4;
+    --field-border-soft: #ffffffa8;
+    --field-bg: #3b3b3b;
+    --field-text: #f1f1f1;
+    --placeholder: #ffffff8c;
+    --field-focus-border: #b505c5;
+    --field-focus-ring: rgba(200, 9, 238, 0.15);
+    --btn-bg: #2404b1;
+    --btn-text: #ffffff;
+    --btn-hover-bg: #11005a;
+    --focus-outline: rgba(255, 255, 255, 0.5);
+    --card-border: #d4d4d4;
+    --card-bg: #150947;
+    --done-card-opacity: 0.75;
+    --done-card-bg: #150947;
+    --pending: #fbbf24;
+    --pending-glow: #fbbf2455;
+    --pending-text: #fbbf24;
+    --delete-bg: #f1cdcd;
+    --delete-text: #ce1919;
+    --delete-hover-bg: #e69696;
+    --save-bg: #16a34a;
+    --save-text: #ffffff;
+    --save-hover-bg: #15803d;
+    --cancel-bg: #4b5563;
+    --cancel-text: #ffffff;
+    --cancel-hover-bg: #374151;
+    --accent: #c084fc;
+    --ok-text: #86efac;
+    --backdrop: #000000a6;
+}
+
+[data-theme="claro"] {
+    --page-bg: #f4f2fa;
+    --text: #1f1b2d;
+    --heading: #140f22;
+    --text-muted: #4a4560;
+    --text-subtle: #565170;
+    --text-done: #6a6680;
+    --warning-border: #a85207;
+    --warning-bg: #fef3c7;
+    --warning-text: #713f12;
+    --accent-border: #c9bdf5;
+    --panel-bg: #ffffff;
+    --panel-glow: #5b21b61a;
+    --resizer: #857f9e;
+    --resizer-active: #7c3aed;
+    --resizer-focus: #5b21b6;
+    --progress-track: #ddd5fb;
+    --progress-start: #5b21b6;
+    --progress-end: #a21caf;
+    --title-text: #ffffff;
+    --title-bg-start: #3b1a8c;
+    --title-bg-end: #5b21b6;
+    --container-bg: #ece8f7;
+    --container-glow: #5b21b624;
+    --popup-bg: #ffffff;
+    --popup-shadow: #1f1b2d33;
+    --popup-hover: #efeafd;
+    --danger-line: #c42b32;
+    --danger-line-text: #a3121a;
+    --danger-hover-bg: #fde4e4;
+    --danger-hover-text: #7f1018;
+    --field-border: #767089;
+    --field-border-soft: #857f98;
+    --field-bg: #ffffff;
+    --field-text: #1f1b2d;
+    --placeholder: #6a6680;
+    --field-focus-border: #7c3aed;
+    --field-focus-ring: rgba(124, 58, 237, 0.22);
+    --btn-bg: #5b21b6;
+    --btn-text: #ffffff;
+    --btn-hover-bg: #45178f;
+    --focus-outline: #5b21b6;
+    --card-border: #cbc3e3;
+    --card-bg: #ffffff;
+    --done-card-opacity: 1;
+    --done-card-bg: #f6f4fb;
+    --pending: #a85207;
+    --pending-glow: #a8520733;
+    --pending-text: #a85207;
+    --delete-bg: #fde4e4;
+    --delete-text: #a3121a;
+    --delete-hover-bg: #fbcdcd;
+    --save-bg: #15803d;
+    --save-text: #ffffff;
+    --save-hover-bg: #166534;
+    --cancel-bg: #4b5563;
+    --cancel-text: #ffffff;
+    --cancel-hover-bg: #374151;
+    --accent: #6d28d9;
+    --ok-text: #166534;
+    --backdrop: #1f1b2d80;
+    color-scheme: light;
+}
+
+[data-theme="cinza"] {
+    --page-bg: #25272b;
+    --text: #eceef1;
+    --heading: #ffffff;
+    --text-muted: #c9ccd2;
+    --text-subtle: #b6bac2;
+    --text-done: #a8aeb7;
+    --warning-border: #f0c04f;
+    --warning-bg: #3e3520;
+    --warning-text: #fbe7b0;
+    --accent-border: #5c606b;
+    --panel-bg: #313338;
+    --panel-glow: #00000059;
+    --resizer: #7a7f8a;
+    --resizer-active: #b7a6f2;
+    --resizer-focus: #e3e5e8;
+    --progress-track: #45484f;
+    --progress-start: #6f62a8;
+    --progress-end: #b7a6f2;
+    --title-text: #ffffff;
+    --title-bg-start: #3a3d44;
+    --title-bg-end: #4b4f59;
+    --container-bg: #2d2f34;
+    --container-glow: #00000066;
+    --popup-bg: #393c42;
+    --popup-shadow: #00000080;
+    --popup-hover: #484b53;
+    --danger-line: #ee9a9a;
+    --danger-line-text: #ffc9c9;
+    --danger-hover-bg: #6b2c31;
+    --danger-hover-text: #ffffff;
+    --field-border: #8d939d;
+    --field-border-soft: #8a909a;
+    --field-bg: #26282c;
+    --field-text: #eceef1;
+    --placeholder: #a4a9b1;
+    --field-focus-border: #b7a6f2;
+    --field-focus-ring: rgba(183, 166, 242, 0.25);
+    --btn-bg: #594a9a;
+    --btn-text: #ffffff;
+    --btn-hover-bg: #483b82;
+    --focus-outline: #e3e5e8;
+    --card-border: #676c76;
+    --card-bg: #393c42;
+    --done-card-opacity: 1;
+    --done-card-bg: #33353b;
+    --pending: #f0c04f;
+    --pending-glow: #f0c04f40;
+    --pending-text: #f0c04f;
+    --delete-bg: #4d2b30;
+    --delete-text: #ffbcbc;
+    --delete-hover-bg: #5e333a;
+    --save-bg: #2c7a4b;
+    --save-text: #ffffff;
+    --save-hover-bg: #24663e;
+    --cancel-bg: #5a606b;
+    --cancel-text: #ffffff;
+    --cancel-hover-bg: #4a4f58;
+    --accent: #b7a6f2;
+    --ok-text: #8fdcaa;
+    --backdrop: #0b0c0eb3;
+    color-scheme: dark;
+}
+
+/* Tamanho da interface: o appearance.js muda --ui-scale. O zoom também
+   aumenta vh e vw, por isso eles aparecem sempre divididos por ele. */
+:root {
+    --ui-scale: 1;
+    zoom: var(--ui-scale);
+}
+
+/* Na troca de tema tudo muda junto, sem a transição dos botões. */
+:root.theme-switching * {
+    transition: none;
+}
+
 * {
     box-sizing: border-box;
 }
 
 body {
-    min-height: 100vh;
+    min-height: calc(100vh / var(--ui-scale));
     margin: 0;
     padding: 40px 32px;
-    background: #000b1df5;
-    color: #f1f1f1;
+    background: var(--page-bg);
+    color: var(--text);
     font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
 }
 
@@ -20,10 +226,10 @@ body {
     margin: 0;
     padding: 10px 14px;
     transform: translateX(-50%);
-    border: 1px solid #fbbf24;
+    border: 1px solid var(--warning-border);
     border-radius: 8px;
-    background: #422006;
-    color: #fef3c7;
+    background: var(--warning-bg);
+    color: var(--warning-text);
     font-size: 0.9rem;
     text-align: center;
 }
@@ -42,7 +248,9 @@ body {
     grid-template-columns: var(--notes-width) 28px minmax(0, 1fr) 28px var(--summary-width);
     grid-template-areas: "notes notes-resizer main summary-resizer summary";
     align-items: start;
-    width: min(100%, 1600px);
+    /* Até 1600px. Diminuindo a interface, o limite cresce na mesma medida:
+       os objetos encolhem, mas a largura ocupada na tela continua a mesma. */
+    width: min(100%, max(1600px, 1600px / var(--ui-scale)));
     margin: 0 auto;
 }
 
@@ -72,13 +280,13 @@ body {
     position: sticky;
     top: 24px;
     min-width: 0;
-    max-height: calc(100vh - 48px);
+    max-height: calc(100vh / var(--ui-scale) - 48px);
     overflow-y: auto;
     padding: 22px;
-    border: 2px solid #8003a79d;
+    border: 2px solid var(--accent-border);
     border-radius: 16px;
-    background: #34384be8;
-    box-shadow: 0 8px 32px #a200ff45;
+    background: var(--panel-bg);
+    box-shadow: 0 8px 32px var(--panel-glow);
 }
 
 .panel-header {
@@ -92,7 +300,7 @@ body {
 .panel-header h2 {
     min-width: 0;
     margin: 0;
-    color: #ffffff;
+    color: var(--heading);
     font-size: 1.2rem;
 }
 
@@ -104,7 +312,7 @@ body {
     justify-content: center;
     /* Ocupa a altura da tela mesmo com poucas tarefas (descontando o
        espaçamento de cima e de baixo da página). */
-    min-height: calc(100vh - 80px);
+    min-height: calc(100vh / var(--ui-scale) - 80px);
     cursor: col-resize;
     touch-action: none;
 }
@@ -113,14 +321,14 @@ body {
     content: "";
     width: 3px;
     border-radius: 999px;
-    background: #ffffff1a;
+    background: var(--resizer);
     transition: background-color 0.2s, width 0.2s;
 }
 
 .column-resizer:hover::before,
 .column-resizer.is-dragging::before {
     width: 5px;
-    background: #b505c5;
+    background: var(--resizer-active);
 }
 
 .column-resizer:focus-visible {
@@ -129,7 +337,7 @@ body {
 
 .column-resizer:focus-visible::before {
     width: 5px;
-    background: #ffffffb0;
+    background: var(--resizer-focus);
 }
 
 /* Enquanto arrasta, o texto não é selecionado e o cursor não pisca. */
@@ -166,7 +374,7 @@ body.is-resizing {
 }
 
 .summary-list dt {
-    color: #dcdcdc;
+    color: var(--text-muted);
 }
 
 .summary-list dd {
@@ -184,7 +392,7 @@ body.is-resizing {
     gap: 2px;
     margin: 4px 0 4px 10px;
     padding-left: 8px;
-    border-left: 2px solid #8003a79d;
+    border-left: 2px solid var(--accent-border);
 }
 
 .summary-list .summary-names[hidden] {
@@ -193,7 +401,7 @@ body.is-resizing {
 
 .summary-name {
     overflow: hidden;
-    color: #c4c4c4;
+    color: var(--text-subtle);
     font-size: 0.875rem;
     text-overflow: ellipsis;
     white-space: nowrap;
@@ -201,7 +409,7 @@ body.is-resizing {
 
 .summary-done dt,
 .summary-done .summary-name {
-    color: #94a3b8;
+    color: var(--text-done);
     text-decoration: line-through;
 }
 
@@ -210,19 +418,19 @@ body.is-resizing {
     margin-top: 14px;
     overflow: hidden;
     border-radius: 999px;
-    background: #3b3b3b;
+    background: var(--progress-track);
 }
 
 .summary-progress-bar {
     width: 0;
     height: 100%;
-    background: linear-gradient(90deg, #1d0491, #b505c5);
+    background: linear-gradient(90deg, var(--progress-start), var(--progress-end));
     transition: width 0.3s;
 }
 
 .summary-total {
     margin: 8px 0 0;
-    color: #dcdcdc;
+    color: var(--text-muted);
     font-size: 0.875rem;
 }
 
@@ -232,11 +440,11 @@ body.is-resizing {
 
 h1 {
     margin: 0 0 40px;
-    color: #f8f8f8e8;
+    color: var(--title-text);
     padding: 8px 28px;
-    background: linear-gradient(90deg, #150947, #1e0397);
+    background: linear-gradient(90deg, var(--title-bg-start), var(--title-bg-end));
     border-radius: 15px;
-    font-size: clamp(2rem, 5vw, 2.5rem);
+    font-size: clamp(2rem, calc(5vw / var(--ui-scale)), 2.5rem);
     font-weight: 700;
     letter-spacing: -0.04em;
     text-align: center;
@@ -246,10 +454,10 @@ h1 {
     width: 100%;
     min-height: 0;
     padding: 28px;
-    border: 4px solid #8003a79d;
+    border: 4px solid var(--accent-border);
     border-radius: 18px;
-    background: #4e4e4ec5;
-    box-shadow: 5px 10px 82px #a200ff7e;
+    background: var(--container-bg);
+    box-shadow: 5px 10px 82px var(--container-glow);
 }
 
 /* Campo de criação com o botão "Criar tarefa" ao lado. */
@@ -278,10 +486,10 @@ h1 {
     max-height: 280px;
     padding: 8px;
     overflow-y: auto;
-    border: 1px solid #8003a79d;
+    border: 1px solid var(--accent-border);
     border-radius: 10px;
-    background: #2a2d3d;
-    box-shadow: 0 10px 30px #00000080;
+    background: var(--popup-bg);
+    box-shadow: 0 10px 30px var(--popup-shadow);
 }
 
 .recent-panel[hidden] {
@@ -290,7 +498,7 @@ h1 {
 
 .recent-title {
     margin: 2px 6px 6px;
-    color: #c4c4c4;
+    color: var(--text-subtle);
     font-size: 0.75rem;
     text-transform: uppercase;
     letter-spacing: 0.04em;
@@ -308,7 +516,7 @@ h1 {
     overflow: hidden;
     padding: 8px 10px;
     background: transparent;
-    color: #f1f1f1;
+    color: var(--text);
     font-weight: 500;
     text-align: left;
     text-overflow: ellipsis;
@@ -316,7 +524,7 @@ h1 {
 }
 
 .recent-panel .recent-name:hover {
-    background: #3b3f55;
+    background: var(--popup-hover);
 }
 
 .recent-panel .recent-remove {
@@ -325,14 +533,14 @@ h1 {
     height: 30px;
     padding: 0;
     background: transparent;
-    color: #fca5a5;
+    color: var(--danger-line);
     font-size: 1.1rem;
     line-height: 1;
 }
 
 .recent-panel .recent-remove:hover {
-    background: #7f1d1d;
-    color: #ffffff;
+    background: var(--danger-hover-bg);
+    color: var(--danger-hover-text);
 }
 
 .list-toolbar {
@@ -343,14 +551,14 @@ h1 {
 
 .delete-all-button {
     padding: 7px 12px;
-    border: 1px solid #fca5a5;
+    border: 1px solid var(--danger-line);
     background: transparent;
-    color: #fecaca;
+    color: var(--danger-line-text);
     font-size: 0.8125rem;
 }
 
 .delete-all-button:hover {
-    background: #7f1d1d;
+    background: var(--danger-hover-bg);
 }
 
 .delete-all-button:disabled {
@@ -363,11 +571,11 @@ textarea {
     min-width: 0;
     width: 100%;
     padding: 14px 16px;
-    border: 1px solid #ffffffc4;
+    border: 1px solid var(--field-border);
     border-radius: 10px;
     outline: none;
-    background: #3b3b3b;
-    color: #f1f1f1;
+    background: var(--field-bg);
+    color: var(--field-text);
     font: inherit;
     transition: border-color 0.2s, box-shadow 0.2s;
 }
@@ -375,21 +583,21 @@ textarea {
 /* Texto de exemplo mais apagado que o texto digitado. */
 input::placeholder,
 textarea::placeholder {
-    color: #ffffff8c;
+    color: var(--placeholder);
 }
 
 input:focus,
 textarea:focus {
-    border-color: #b505c5;
-    box-shadow: 0 0 0 3px rgba(200, 9, 238, 0.15);
+    border-color: var(--field-focus-border);
+    box-shadow: 0 0 0 3px var(--field-focus-ring);
 }
 
 button {
     padding: 11px 18px;
     border: 0;
     border-radius: 9px;
-    background: #2404b1;
-    color: #ffffff;
+    background: var(--btn-bg);
+    color: var(--btn-text);
     cursor: pointer;
     font: inherit;
     font-weight: 600;
@@ -397,7 +605,7 @@ button {
 }
 
 button:hover {
-    background: #11005a;
+    background: var(--btn-hover-bg);
 }
 
 button:active {
@@ -406,7 +614,7 @@ button:active {
 
 button:focus-visible,
 .task-title:focus-visible {
-    outline: 3px solid rgba(255, 255, 255, 0.5);
+    outline: 3px solid var(--focus-outline);
     outline-offset: 2px;
 }
 
@@ -423,9 +631,9 @@ li {
     display: grid;
     gap: 12px;
     padding: 16px;
-    border: 1px solid #d4d4d4;
+    border: 1px solid var(--card-border);
     border-radius: 12px;
-    background: #150947;
+    background: var(--card-bg);
     text-align: left;
 }
 
@@ -445,7 +653,7 @@ li {
 }
 
 .description-counter {
-    color: #dcdcdc;
+    color: var(--text-muted);
     font-size: 0.75rem;
     font-variant-numeric: tabular-nums;
 }
@@ -466,17 +674,18 @@ li .task-title {
 }
 
 .completed {
-    color: #94a3b8;
+    color: var(--text-done);
     text-decoration: line-through;
 }
 
 li.is-completed {
-    opacity: 0.75;
+    opacity: var(--done-card-opacity);
+    background: var(--done-card-bg);
 }
 
 li.has-pending {
-    border-color: #fbbf24;
-    box-shadow: 0 0 0 2px #fbbf2455;
+    border-color: var(--pending);
+    box-shadow: 0 0 0 2px var(--pending-glow);
     opacity: 1;
 }
 
@@ -484,13 +693,13 @@ li.has-pending {
 li button {
     flex: 0 0 auto;
     padding: 7px 10px;
-    background: #f1cdcd;
-    color: #ce1919;
+    background: var(--delete-bg);
+    color: var(--delete-text);
     font-size: 0.875rem;
 }
 
 li button:hover {
-    background: #e69696;
+    background: var(--delete-hover-bg);
 }
 
 .task-actions {
@@ -502,30 +711,30 @@ li button:hover {
 
 .pending-note {
     margin-right: auto;
-    color: #fbbf24;
+    color: var(--pending-text);
     font-size: 0.8rem;
 }
 
 li .save-button {
     padding: 6px 14px;
-    background: #16a34a;
-    color: #ffffff;
+    background: var(--save-bg);
+    color: var(--save-text);
     font-size: 0.8125rem;
 }
 
 li .save-button:hover {
-    background: #15803d;
+    background: var(--save-hover-bg);
 }
 
 li .cancel-button {
     padding: 6px 10px;
-    background: #4b5563;
-    color: #ffffff;
+    background: var(--cancel-bg);
+    color: var(--cancel-text);
     font-size: 0.8125rem;
 }
 
 li .cancel-button:hover {
-    background: #374151;
+    background: var(--cancel-hover-bg);
 }
 
 li button:disabled {
@@ -550,8 +759,8 @@ li button:disabled {
 .duration-input {
     width: 72px;
     padding: 6px 8px;
-    border-color: #ffffffa8;
-    background: #3b3b3b;
+    border-color: var(--field-border-soft);
+    background: var(--field-bg);
     appearance: textfield;
 }
 
@@ -570,13 +779,13 @@ li button:disabled {
 
 li .timer-button {
     padding: 6px 10px;
-    background: #2404b1;
-    color: #ffffff;
+    background: var(--btn-bg);
+    color: var(--btn-text);
     font-size: 0.8125rem;
 }
 
 li .timer-button:hover {
-    background: #11005a;
+    background: var(--btn-hover-bg);
 }
 
 .priority-controls {
@@ -598,10 +807,10 @@ li .timer-button:hover {
 .status-select {
     min-width: 92px;
     padding: 6px 8px;
-    border: 1px solid #ffffffa8;
+    border: 1px solid var(--field-border-soft);
     border-radius: 8px;
-    background: #3b3b3b;
-    color: #f1f1f1;
+    background: var(--field-bg);
+    color: var(--field-text);
     font: inherit;
 }
 
@@ -611,59 +820,55 @@ li .timer-button:hover {
 
 .priority-select:focus,
 .status-select:focus {
-    border-color: #b505c5;
-    box-shadow: 0 0 0 3px rgba(200, 9, 238, 0.15);
+    border-color: var(--field-focus-border);
+    box-shadow: 0 0 0 3px var(--field-focus-ring);
     outline: none;
 }
 
 /* Telas estreitas: uma coluna só (lembretes, resumo e tarefas). As
    larguras não se aplicam, então as divisórias somem. */
-@media (max-width: 1023px) {
-    body {
-        padding: 32px 24px;
-    }
-
-    .app-layout {
-        grid-template-columns: minmax(0, 1fr);
-        grid-template-areas: "notes" "summary" "main";
-        gap: 20px;
-        width: min(100%, 680px);
-    }
-
-    .side-panel {
-        position: static;
-        max-height: none;
-        overflow: visible;
-    }
-
-    .column-resizer {
-        display: none;
-    }
-
-    .notes-panel textarea {
-        min-height: 110px;
-    }
+:where(html[data-cols="1"]) body {
+    padding: 32px 24px;
 }
 
-@media (max-width: 420px) {
-    body {
-        padding: 20px 14px;
-    }
+:where(html[data-cols="1"]) .app-layout {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: "notes" "summary" "main";
+    gap: 20px;
+    width: min(100%, max(680px, 680px / var(--ui-scale)));
+}
 
-    .app-layout {
-        gap: 18px;
-    }
+:where(html[data-cols="1"]) .side-panel {
+    position: static;
+    max-height: none;
+    overflow: visible;
+}
 
-    .notes-panel,
-    .container {
-        padding: 18px;
-    }
+:where(html[data-cols="1"]) .column-resizer {
+    display: none;
+}
 
-    .task-form {
-        grid-template-columns: minmax(0, 1fr);
-    }
+:where(html[data-cols="1"]) .notes-panel textarea {
+    min-height: 110px;
+}
 
-    h1 {
-        margin-bottom: 20px;
-    }
+:where(html[data-compact]) body {
+    padding: 20px 14px;
+}
+
+:where(html[data-compact]) .app-layout {
+    gap: 18px;
+}
+
+:where(html[data-compact]) .notes-panel,
+:where(html[data-compact]) .container {
+    padding: 18px;
+}
+
+:where(html[data-compact]) .task-form {
+    grid-template-columns: minmax(0, 1fr);
+}
+
+:where(html[data-compact]) h1 {
+    margin-bottom: 20px;
 }

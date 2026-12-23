@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link rel="stylesheet" href="style.css">
+    <link rel="stylesheet" href="ui.css">
+    <script src="appearance.js"></script>
+    <title>Entrar - Tasks</title>
+</head>
+<body data-registration="open">
+    <main class="auth-page">
+        <h1>Tarefas</h1>
+        <section id="login-card" class="auth-card" aria-labelledby="login-title">
+            <h2 id="login-title">Entrar</h2>
+            <form method="post" data-endpoint="api/login" data-done="Abrindo…">
+                <label>E-mail <input name="email" type="email" autocomplete="username" maxlength="254" required></label>
+                <label>Senha <input name="password" type="password" autocomplete="current-password" maxlength="200" required></label>
+                <label class="check-label"><input type="checkbox" data-show-password> Mostrar senha</label>
+                <label class="check-label"><input name="remember" type="checkbox"> Manter conectado neste aparelho</label>
+                <button>Entrar</button>
+                <p class="form-message" role="alert"></p>
+            </form>
+            <p class="settings-hint when-open">Ainda não tem conta? <button type="button" class="link-button" data-show-card="register-card">Criar conta</button></p>
+            <p class="settings-hint when-closed">Ainda não tem conta? Peça uma para quem cuida do servidor.</p>
+            <p class="settings-hint">Esqueceu a senha? Quem cuida do servidor pode criar outra para você.</p>
+        </section>
+        <section id="register-card" class="auth-card" aria-labelledby="register-title" hidden>
+            <h2 id="register-title">Criar conta</h2>
+            <form method="post" data-endpoint="api/register" data-done="Abrindo…">
+                <label>Nome <input name="name" type="text" autocomplete="name" maxlength="60" required></label>
+                <label>E-mail <input name="email" type="email" autocomplete="username" maxlength="254" required></label>
+                <label>Senha (8 caracteres ou mais) <input name="password" type="password" autocomplete="new-password" minlength="8" maxlength="200" required></label>
+                <label class="check-label"><input type="checkbox" data-show-password> Mostrar senha</label>
+                <label class="check-label"><input name="remember" type="checkbox"> Manter conectado neste aparelho</label>
+                <button>Criar conta</button>
+                <p class="form-message" role="alert"></p>
+            </form>
+            <p class="settings-hint">Já tem conta? <button type="button" class="link-button" data-show-card="login-card">Entrar</button></p>
+        </section>
+    </main>
+    <script src="api.js"></script>
+    <script src="login.js"></script>
+</body>
+</html>
